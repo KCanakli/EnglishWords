@@ -1,0 +1,6 @@
+mobil/bin/
+mobil/obj/
+mobil/.vs/
+*.user
+*.suo
+.DS_Store
