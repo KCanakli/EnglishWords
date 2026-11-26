@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:EnglishWords.ViewModels"
+             x:Class="EnglishWords.Views.RegisterProfilePage"
+             x:DataType="vm:ProfileViewModel"
+             Shell.NavBarIsVisible="False"
+             BackgroundColor="#F0FDF4">
+
+    <ScrollView Padding="20,28,20,24">
+        <VerticalStackLayout Spacing="18" VerticalOptions="Center">
+
+            <!-- Üst Başlık Rozeti -->
+            <Border BackgroundColor="#58CC02"
+                    StrokeThickness="0"
+                    StrokeShape="RoundRectangle 24"
+                    Padding="20,18">
+                <VerticalStackLayout Spacing="4" HorizontalOptions="Center">
+                    <Label Text="🎓 Learning Activities"
+                           FontSize="15"
+                           FontAttributes="Bold"
+                           TextColor="#DCFCE7"
+                           HorizontalTextAlignment="Center" />
+                    <Label Text="{Binding PageTitle}"
+                           FontSize="26"
+                           FontAttributes="Bold"
+                           TextColor="#FFFFFF"
+                           HorizontalTextAlignment="Center" />
+                    <Label Text="{Binding SubtitleText}"
+                           FontSize="14"
+                           TextColor="#F0FDF4"
+                           HorizontalTextAlignment="Center" />
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Form Kartı -->
+            <Border BackgroundColor="#FFFFFF"
+                    Stroke="#BBF7D0"
+                    StrokeThickness="2"
+                    StrokeShape="RoundRectangle 22"
+                    Padding="20,22">
+                <VerticalStackLayout Spacing="14">
+
+                    <VerticalStackLayout Spacing="5">
+                        <Label Text="👦 Adın" FontSize="15" FontAttributes="Bold" TextColor="#1E293B" />
+                        <Border Stroke="#CBD5E1" StrokeThickness="2" StrokeShape="RoundRectangle 14" BackgroundColor="#F8FAFC" Padding="12,2">
+                            <Entry Text="{Binding FirstName}"
+                                   Placeholder="Örn: Ali"
+                                   PlaceholderColor="#94A3B8"
+                                   TextColor="#0F172A"
+                                   FontSize="17" />
+                        </Border>
+                    </VerticalStackLayout>
+
+                    <VerticalStackLayout Spacing="5">
+                        <Label Text="🪪 Soyadın" FontSize="15" FontAttributes="Bold" TextColor="#1E293B" />
+                        <Border Stroke="#CBD5E1" StrokeThickness="2" StrokeShape="RoundRectangle 14" BackgroundColor="#F8FAFC" Padding="12,2">
+                            <Entry Text="{Binding LastName}"
+                                   Placeholder="Örn: Yılmaz"
+                                   PlaceholderColor="#94A3B8"
+                                   TextColor="#0F172A"
+                                   FontSize="17" />
+                        </Border>
+                    </VerticalStackLayout>
+
+                    <VerticalStackLayout Spacing="5">
+                        <Label Text="✨ Cinsiyet" FontSize="15" FontAttributes="Bold" TextColor="#1E293B" />
+                        <Border Stroke="#CBD5E1" StrokeThickness="2" StrokeShape="RoundRectangle 14" BackgroundColor="#F8FAFC" Padding="12,2">
+                            <Picker ItemsSource="{Binding GenderOptions}"
+                                    SelectedItem="{Binding SelectedGender}"
+                                    TextColor="#0F172A"
+                                    TitleColor="#64748B"
+                                    FontSize="17" />
+                        </Border>
+                    </VerticalStackLayout>
+
+                    <VerticalStackLayout Spacing="5">
+                        <Label Text="🚀 Oyun Rumuzun (Nickname)" FontSize="15" FontAttributes="Bold" TextColor="#1E293B" />
+                        <Border Stroke="#38BDF8" StrokeThickness="2" StrokeShape="RoundRectangle 14" BackgroundColor="#F0F9FF" Padding="12,2">
+                            <Entry Text="{Binding Nickname}"
+                                   Placeholder="Puan tablosunda görünecek adın"
+                                   PlaceholderColor="#94A3B8"
+                                   TextColor="#0369A1"
+                                   FontAttributes="Bold"
+                                   FontSize="17" />
+                        </Border>
+                    </VerticalStackLayout>
+
+                    <Button Text="💾 Kaydet ve Oyuna Geç"
+                            Command="{Binding SaveProfileCommand}"
+                            BackgroundColor="#58CC02"
+                            TextColor="#FFFFFF"
+                            FontSize="18"
+                            FontAttributes="Bold"
+                            CornerRadius="16"
+                            HeightRequest="56"
+                            Margin="0,8,0,0" />
+
+                    <Button Text="⬅ Ana Menüye Dön"
+                            Command="{Binding CancelCommand}"
+                            IsVisible="{Binding IsEditMode}"
+                            BackgroundColor="#E2E8F0"
+                            TextColor="#334155"
+                            FontSize="16"
+                            FontAttributes="Bold"
+                            CornerRadius="14"
+                            HeightRequest="48" />
+
+                </VerticalStackLayout>
+            </Border>
+
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

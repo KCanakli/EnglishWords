@@ -1,0 +1,168 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:EnglishWords.ViewModels"
+             x:Class="EnglishWords.Views.MainMenuPage"
+             x:DataType="vm:MainMenuViewModel"
+             Shell.NavBarIsVisible="False"
+             BackgroundColor="#F8FAFC">
+
+    <ScrollView Padding="18,22,18,24">
+        <VerticalStackLayout Spacing="16">
+
+            <!-- Öğrenci Hoş Geldin & Puan Kartı -->
+            <Border BackgroundColor="#1CB0F6"
+                    Stroke="#0284C7"
+                    StrokeThickness="2"
+                    StrokeShape="RoundRectangle 24"
+                    Padding="18,18">
+                <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto" RowSpacing="8">
+                    <VerticalStackLayout Grid.Row="0" Grid.Column="0" Spacing="2">
+                        <Label Text="Merhaba," FontSize="14" TextColor="#E0F2FE" FontAttributes="Bold" />
+                        <Label Text="{Binding Nickname}" FontSize="26" TextColor="#FFFFFF" FontAttributes="Bold" />
+                    </VerticalStackLayout>
+
+                    <Border Grid.Row="0" Grid.Column="1"
+                            BackgroundColor="#FFC800"
+                            StrokeThickness="0"
+                            StrokeShape="RoundRectangle 16"
+                            Padding="14,8"
+                            VerticalOptions="Start">
+                        <HorizontalStackLayout Spacing="6" VerticalOptions="Center">
+                            <Label Text="⭐" FontSize="18" VerticalOptions="Center" />
+                            <Label Text="{Binding TotalScore, StringFormat='{0} Puan'}"
+                                   FontSize="17"
+                                   FontAttributes="Bold"
+                                   TextColor="#422006"
+                                   VerticalOptions="Center" />
+                        </HorizontalStackLayout>
+                    </Border>
+
+                    <!-- Doğru / Yanlış / Toplam İstatistik Rozetleri -->
+                    <Grid Grid.Row="1" Grid.ColumnSpan="2" ColumnDefinitions="*,*,*" ColumnSpacing="8" Margin="0,6,0,0">
+                        <Border Grid.Column="0" BackgroundColor="#0284C7" StrokeThickness="0" StrokeShape="RoundRectangle 14" Padding="10,8">
+                            <VerticalStackLayout HorizontalOptions="Center">
+                                <Label Text="{Binding TotalAnswered}" FontSize="18" FontAttributes="Bold" TextColor="#FFFFFF" HorizontalTextAlignment="Center" />
+                                <Label Text="Toplam Soru" FontSize="11" TextColor="#BAE6FD" HorizontalTextAlignment="Center" />
+                            </VerticalStackLayout>
+                        </Border>
+                        <Border Grid.Column="1" BackgroundColor="#16A34A" StrokeThickness="0" StrokeShape="RoundRectangle 14" Padding="10,8">
+                            <VerticalStackLayout HorizontalOptions="Center">
+                                <Label Text="{Binding CorrectCount}" FontSize="18" FontAttributes="Bold" TextColor="#FFFFFF" HorizontalTextAlignment="Center" />
+                                <Label Text="Doğru ✅" FontSize="11" TextColor="#DCFCE7" HorizontalTextAlignment="Center" />
+                            </VerticalStackLayout>
+                        </Border>
+                        <Border Grid.Column="2" BackgroundColor="#DC2626" StrokeThickness="0" StrokeShape="RoundRectangle 14" Padding="10,8">
+                            <VerticalStackLayout HorizontalOptions="Center">
+                                <Label Text="{Binding WrongCount}" FontSize="18" FontAttributes="Bold" TextColor="#FFFFFF" HorizontalTextAlignment="Center" />
+                                <Label Text="Yanlış ❌" FontSize="11" TextColor="#FEE2E2" HorizontalTextAlignment="Center" />
+                            </VerticalStackLayout>
+                        </Border>
+                    </Grid>
+                </Grid>
+            </Border>
+
+            <!-- Oyun Modu 1: Çoktan Seçmeli -->
+            <Border BackgroundColor="#FFFFFF"
+                    Stroke="#58CC02"
+                    StrokeThickness="3"
+                    StrokeShape="RoundRectangle 22"
+                    Padding="18">
+                <VerticalStackLayout Spacing="10">
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                        <Border Grid.Column="0" BackgroundColor="#DCFCE7" StrokeThickness="0" StrokeShape="RoundRectangle 16" WidthRequest="54" HeightRequest="54">
+                            <Label Text="🎯" FontSize="28" HorizontalOptions="Center" VerticalOptions="Center" />
+                        </Border>
+                        <VerticalStackLayout Grid.Column="1" VerticalOptions="Center" Spacing="2">
+                            <Label Text="1. Mod: Çoktan Seçmeli" FontSize="20" FontAttributes="Bold" TextColor="#1E293B" />
+                            <Label Text="Resme ve İngilizce ifadeye bak, 4 şıktan doğru Türkçeyi bul! (+10 Puan)" FontSize="13" TextColor="#64748B" />
+                        </VerticalStackLayout>
+                    </Grid>
+
+                    <Label Text="{Binding MultipleChoiceStatusText}"
+                           FontSize="13"
+                           FontAttributes="Bold"
+                           TextColor="#15803D" />
+
+                    <Button Text="▶ Çoktan Seçmeli Oyna"
+                            Command="{Binding StartMultipleChoiceCommand}"
+                            BackgroundColor="#58CC02"
+                            TextColor="#FFFFFF"
+                            FontSize="18"
+                            FontAttributes="Bold"
+                            CornerRadius="16"
+                            HeightRequest="52" />
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Oyun Modu 2: Harf Tahmin (Hangman) -->
+            <Border BackgroundColor="#FFFFFF"
+                    Stroke="#CE82FF"
+                    StrokeThickness="3"
+                    StrokeShape="RoundRectangle 22"
+                    Padding="18">
+                <VerticalStackLayout Spacing="10">
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                        <Border Grid.Column="0" BackgroundColor="#F3E8FF" StrokeThickness="0" StrokeShape="RoundRectangle 16" WidthRequest="54" HeightRequest="54">
+                            <Label Text="🔤" FontSize="28" HorizontalOptions="Center" VerticalOptions="Center" />
+                        </Border>
+                        <VerticalStackLayout Grid.Column="1" VerticalOptions="Center" Spacing="2">
+                            <Label Text="2. Mod: Harf Tahmin (6 ❤️)" FontSize="20" FontAttributes="Bold" TextColor="#1E293B" />
+                            <Label Text="Türkçe anlamından İngilizce harfleri tahmin et! İpucu butonu ile 4 sn cevabı gör." FontSize="13" TextColor="#64748B" />
+                        </VerticalStackLayout>
+                    </Grid>
+
+                    <Label Text="{Binding HangmanStatusText}"
+                           FontSize="13"
+                           FontAttributes="Bold"
+                           TextColor="#7E22CE" />
+
+                    <Button Text="▶ Harf Tahmin Oyna"
+                            Command="{Binding StartHangmanCommand}"
+                            BackgroundColor="#A855F7"
+                            TextColor="#FFFFFF"
+                            FontSize="18"
+                            FontAttributes="Bold"
+                            CornerRadius="16"
+                            HeightRequest="52" />
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Alt Aksiyon Butonları: Puan Tablosu, Yeni Oyun, Profilim -->
+            <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="12">
+                <Button Grid.Row="0" Grid.Column="0"
+                        Text="🏆 Puan Tablosu"
+                        Command="{Binding OpenLeaderboardCommand}"
+                        BackgroundColor="#FFC800"
+                        TextColor="#422006"
+                        FontSize="16"
+                        FontAttributes="Bold"
+                        CornerRadius="16"
+                        HeightRequest="52" />
+
+                <Button Grid.Row="0" Grid.Column="1"
+                        Text="👤 Profilim"
+                        Command="{Binding OpenProfileCommand}"
+                        BackgroundColor="#0EA5E9"
+                        TextColor="#FFFFFF"
+                        FontSize="16"
+                        FontAttributes="Bold"
+                        CornerRadius="16"
+                        HeightRequest="52" />
+
+                <Button Grid.Row="1" Grid.ColumnSpan="2"
+                        Text="🔄 Yeni Oyun (40 Kartı Yeniden Karıştır)"
+                        Command="{Binding StartNewGameCommand}"
+                        BackgroundColor="#F1F5F9"
+                        BorderColor="#CBD5E1"
+                        BorderWidth="2"
+                        TextColor="#334155"
+                        FontSize="15"
+                        FontAttributes="Bold"
+                        CornerRadius="16"
+                        HeightRequest="48" />
+            </Grid>
+
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

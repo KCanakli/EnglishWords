@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>EnglishWords — İngilizce Kelime Kart Oyunu</title>
+  <meta name="description" content="6. Sınıf Learning Activities İngilizce Kelime Öğrenme Kart Oyunu" />
+  <meta name="theme-color" content="#58CC02" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+
+    <!-- Çevrimdışı / Uyarı Bandı -->
+    <div id="globalOfflineBanner" class="offline-banner hidden"></div>
+
+    <!-- 1. KAYIT & PROFİL EKRANI -->
+    <section id="view-profile" class="view hidden">
+      <div class="screen-card profile-card">
+        <div class="hero-icon">🎓</div>
+        <h1 id="profilePageTitle" class="title-main">Öğrenci Kaydı</h1>
+        <p class="subtitle-main">İngilizce Öğrenme Macerasına Hoş Geldin!</p>
+
+        <div class="form-card">
+          <div class="form-group">
+            <label for="inpFirstName">Adın *</label>
+            <input id="inpFirstName" type="text" placeholder="Örn: Zeynep" autocomplete="given-name" />
+          </div>
+
+          <div class="form-group">
+            <label for="inpLastName">Soyadın *</label>
+            <input id="inpLastName" type="text" placeholder="Örn: Yılmaz" autocomplete="family-name" />
+          </div>
+
+          <div class="form-group">
+            <label for="inpGender">Cinsiyet</label>
+            <select id="inpGender">
+              <option value="Kız">Kız</option>
+              <option value="Erkek">Erkek</option>
+              <option value="Belirtmek İstemiyorum">Belirtmek İstemiyorum</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="inpNickname">Oyun Rumuzun (Nickname) *</label>
+            <input id="inpNickname" type="text" placeholder="Örn: StarStudent12 (Puan tablosunda görünür)" maxlength="28" />
+          </div>
+
+          <div id="profileErrorBox" class="alert-box alert-error hidden"></div>
+        </div>
+
+        <button id="btnSaveProfile" class="btn-3d btn-green btn-block">
+          🚀 Kaydet ve Başla
+        </button>
+
+        <button id="btnCancelProfile" class="btn-3d btn-slate btn-block hidden">
+          ⬅ Ana Menüye Dön
+        </button>
+      </div>
+    </section>
+
+    <!-- 2. ANA MENÜ EKRANI -->
+    <section id="view-menu" class="view hidden">
+      <div class="screen-card">
+        <!-- Hoş Geldin & Toplam Puan -->
+        <div class="welcome-banner">
+          <div class="welcome-top">
+            <div>
+              <div id="lblWelcome" class="welcome-title">Merhaba! 👋</div>
+              <div class="welcome-sub">40 İngilizce Aktivite Kartı Seni Bekliyor!</div>
+            </div>
+            <div class="score-pill">
+              <div class="score-pill-label">TOPLAM PUAN</div>
+              <div id="lblMenuTotalScore" class="score-pill-value">⭐ 0</div>
+            </div>
+          </div>
+          <div id="lblMenuStats" class="welcome-stats">Toplam Çözülen: 0  |  ✅ Doğru: 0  |  ❌ Yanlış: 0</div>
+        </div>
+
+        <div class="section-heading">🎮 Oyun Modunu Seç</div>
+
+        <!-- Mod 1: Çoktan Seçmeli -->
+        <div class="mode-card mode-blue" id="cardStartMc">
+          <div class="mode-top">
+            <div class="mode-icon">🎯</div>
+            <div class="mode-info">
+              <div class="mode-title">Mod 1: Çoktan Seçmeli</div>
+              <div class="mode-desc">Resmi ve İngilizce ifadeyi incele, sesli dinle, <strong>30 saniye</strong> içinde 4 Türkçe şıktan doğrusunu seç! (+10 Puan)</div>
+              <div id="lblMcProgress" class="mode-progress-badge mode-progress-blue">Hazır (40 Kart)</div>
+            </div>
+          </div>
+          <button id="btnStartMc" class="btn-3d btn-blue btn-block">▶ Çoktan Seçmeli Başla</button>
+        </div>
+
+        <!-- Mod 2: Harf Tahmin (Hangman) -->
+        <div class="mode-card mode-purple" id="cardStartHm">
+          <div class="mode-top">
+            <div class="mode-icon">❤️</div>
+            <div class="mode-info">
+              <div class="mode-title">Mod 2: Harf Tahmin (6 Kalp)</div>
+              <div class="mode-desc">Türkçe anlamından İngilizce harfleri <strong>90 saniye</strong> içinde bul! İpucu butonuyla cevaba 4 sn bakabilirsin (+1 ile +10 arası dinamik puan).</div>
+              <div id="lblHmProgress" class="mode-progress-badge mode-progress-purple">Hazır (40 Kart)</div>
+            </div>
+          </div>
+          <button id="btnStartHm" class="btn-3d btn-purple btn-block">▶ Harf Tahmin Başla</button>
+        </div>
+
+        <!-- Alt Aksiyonlar -->
+        <div class="menu-bottom-grid">
+          <button id="btnOpenLeaderboard" class="btn-3d btn-gold">🏆 Puan Tablosu</button>
+          <button id="btnOpenProfile" class="btn-3d btn-indigo">👤 Profilim</button>
+        </div>
+
+        <button id="btnResetAllSessions" class="btn-3d btn-outline-danger btn-block">
+          🔄 Yeni Oyun (Yerel İlerlemeyi Sıfırla &amp; 40 Kartı Karıştır)
+        </button>
+      </div>
+    </section>
+
+    <!-- 3. ÇOKTAN SEÇMELİ OYUN EKRANI (30 SANİYE) -->
+    <section id="view-mc" class="view hidden">
+      <div class="game-layout">
+        <!-- Üst Çubuk -->
+        <div class="game-topbar">
+          <button id="btnMcBack" class="btn-mini btn-slate">⬅ Menü</button>
+          <div class="badges-row">
+            <div id="mcTimerBadge" class="stat-badge badge-timer-blue">⏱️ 30 sn</div>
+            <div id="mcStreakBadge" class="stat-badge badge-streak">🔥 0 Seri</div>
+            <div id="mcScoreBadge" class="stat-badge badge-score">⭐ 0</div>
+          </div>
+          <button id="btnMcNewGame" class="btn-mini btn-green-soft">🔄 Yeni Oyun</button>
+        </div>
+
+        <!-- Süre Çubuğu ve İlerleme -->
+        <div class="progress-block">
+          <div class="timer-track">
+            <div id="mcTimerFill" class="timer-fill fill-blue" style="width: 100%;"></div>
+          </div>
+          <div id="mcProgressText" class="progress-caption">Çözülen: 0/40 • Kuyruk: 40</div>
+        </div>
+
+        <!-- Oturum Tamamlandı Kutusu -->
+        <div id="mcCompletedBox" class="completed-card hidden">
+          <div class="completed-emoji">🏆</div>
+          <h2>Tebrikler!</h2>
+          <p>40 kartın tamamını Çoktan Seçmeli modda başarıyla tamamladın!</p>
+          <button id="btnMcRestartDone" class="btn-3d btn-green">🔄 Yeni Oyun Başlat</button>
+        </div>
+
+        <!-- Soru Kartı -->
+        <div id="mcQuestionArea">
+          <div id="mcCardBox" class="question-card border-blue">
+            <div class="card-image-frame">
+              <img id="mcCardImage" src="" alt="Card illustration" />
+            </div>
+            <div class="english-phrase-row">
+              <div id="mcEnglishText" class="english-phrase">revise lessons</div>
+              <button id="btnMcSpeak" class="btn-speak" title="Sesli Dinle">🔊 Dinle</button>
+            </div>
+          </div>
+
+          <div id="mcFeedbackBox" class="feedback-banner hidden"></div>
+
+          <!-- 4 Şık -->
+          <div id="mcOptionsContainer" class="options-stack"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. HARF TAHMİN (HANGMAN) EKRANI (90 SANİYE) -->
+    <section id="view-hm" class="view hidden">
+      <div class="game-layout">
+        <!-- Üst Çubuk -->
+        <div class="game-topbar">
+          <button id="btnHmBack" class="btn-mini btn-slate">⬅ Menü</button>
+          <div class="badges-row">
+            <div id="hmTimerBadge" class="stat-badge badge-timer-purple">⏱️ 90 sn</div>
+            <div id="hmStreakBadge" class="stat-badge badge-streak">🔥 0 Seri</div>
+            <div id="hmPointsBadge" class="stat-badge badge-score">🏆 +10 Puan</div>
+          </div>
+          <button id="btnHmNewGame" class="btn-mini btn-purple-soft">🔄 Yeni Oyun</button>
+        </div>
+
+        <!-- 90 Sn Süre Çubuğu + 6 Kalp + İlerleme -->
+        <div class="progress-block">
+          <div class="timer-track">
+            <div id="hmTimerFill" class="timer-fill fill-purple" style="width: 100%;"></div>
+          </div>
+          <div class="hearts-progress-row">
+            <div id="hmHeartsRow" class="hearts-row">❤️❤️❤️❤️❤️❤️</div>
+            <div id="hmProgressText" class="progress-caption">Çözülen: 0/40 • Kuyruk: 40</div>
+          </div>
+        </div>
+
+        <!-- Oturum Tamamlandı Kutusu -->
+        <div id="hmCompletedBox" class="completed-card hidden">
+          <div class="completed-emoji">🏆</div>
+          <h2>Harika İş!</h2>
+          <p>Tüm kartların harf tahminini başarıyla tamamladın!</p>
+          <button id="btnHmRestartDone" class="btn-3d btn-purple">🔄 Yeni Oyun Başlat</button>
+        </div>
+
+        <!-- Soru Alanı -->
+        <div id="hmQuestionArea">
+          <div id="hmCardBox" class="question-card border-purple">
+            <div class="card-image-frame frame-compact">
+              <img id="hmCardImage" src="" alt="Card illustration" />
+            </div>
+
+            <div class="hm-turkish-row">
+              <div id="hmTurkishText" class="turkish-phrase">dersleri tekrar etmek</div>
+              <button id="btnHmSpeak" class="btn-speak-mini" title="Telaffuzu Dinle">🔊</button>
+            </div>
+
+            <!-- Gizli İngilizce Harfler (_ _ _) -->
+            <div id="hmMaskedWord" class="masked-word-box">_ _ _ _ _ _ &nbsp;&nbsp; _ _ _ _ _ _ _</div>
+
+            <!-- Sınırsız Yardım / Cevabı Gör Butonu -->
+            <div class="hint-row">
+              <button id="btnHmHint" class="btn-hint">💡 Yardım / Cevabı Gör (-1 Puan)</button>
+              <div id="hmHintCounter" class="hint-counter-pill">İpucu: 0</div>
+            </div>
+          </div>
+
+          <!-- 4 Saniyelik Klavyeyi KİLİTLEMEYEN İpucu Bilgi Bandı -->
+          <div id="hmHintBanner" class="hint-live-banner hidden"></div>
+
+          <!-- Doğru / Yanlış Durum Mesajı -->
+          <div id="hmFeedbackBox" class="feedback-banner hidden"></div>
+
+          <!-- A-Z Harf Klavyesi -->
+          <div id="hmKeyboardContainer" class="keyboard-grid"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. PUAN TABLOSU (LEADERBOARD) EKRANI -->
+    <section id="view-leaderboard" class="view hidden">
+      <div class="game-layout">
+        <div class="game-topbar">
+          <button id="btnLbBack" class="btn-mini btn-slate">⬅ Menü</button>
+          <div class="lb-title">🏆 Puan Sıralaması</div>
+          <button id="btnLbRefresh" class="btn-mini btn-gold-soft">🔄 Yenile</button>
+        </div>
+
+        <div class="rank-banner">
+          <div id="lblMyRankSummary" class="rank-summary-main">Sıralamanız: - / -</div>
+          <div class="rank-summary-sub">Gizlilik için yalnızca oyuncu rumuzları (nickname) gösterilir</div>
+        </div>
+
+        <div id="lbWarningBanner" class="offline-banner hidden"></div>
+
+        <div class="lb-list-container">
+          <div id="lbList" class="lb-list"></div>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <script src="/js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+{
+  "name": "englishwords-web",
+  "version": "1.0.0",
+  "private": true,
+  "description": "EnglishWords - 6. Sınıf İngilizce Eğitim Kart Oyunu (Vercel Web Sürümü)",
+  "scripts": {
+    "start": "npx serve .",
+    "build": "echo 'Static build ready for Vercel'"
+  }
+}
