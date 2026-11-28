@@ -7,201 +7,235 @@
              Shell.NavBarIsVisible="False"
              BackgroundColor="#F8FAFC">
 
-    <Grid RowDefinitions="Auto,Auto,*" Padding="14,14,14,16" RowSpacing="10">
+    <Grid RowDefinitions="Auto,Auto,*" Padding="12,10,12,12" RowSpacing="8">
 
-        <!-- Üst Durum Çubuğu: Geri, Seri, Puan, Yeni Oyun -->
-        <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8" VerticalOptions="Center">
+        <!-- 1. Üst Durum Çubuğu: Üst üste binmemesi için geniş ve ferah 5 sütunlu Grid -->
+        <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto,Auto,Auto" ColumnSpacing="5" VerticalOptions="Center">
             <Button Grid.Column="0"
                     Text="⬅ Menü"
                     Command="{Binding GoBackToMenuCommand}"
                     BackgroundColor="#E2E8F0"
                     TextColor="#1E293B"
-                    FontSize="13"
+                    FontSize="12"
                     FontAttributes="Bold"
-                    CornerRadius="12"
-                    HeightRequest="38"
-                    Padding="10,0" />
+                    CornerRadius="10"
+                    HeightRequest="34"
+                    MinimumWidthRequest="64"
+                    Padding="8,0" />
 
-            <HorizontalStackLayout Grid.Column="1" Spacing="6" HorizontalOptions="Center" VerticalOptions="Center">
-                <Border BackgroundColor="{Binding TimerBadgeBackground}" Stroke="{Binding TimerBadgeBorder}" StrokeThickness="1.5" StrokeShape="RoundRectangle 12" Padding="10,5">
-                    <Label Text="{Binding TimerText}"
-                           FontSize="13"
-                           FontAttributes="Bold"
-                           TextColor="{Binding TimerBadgeTextColor}" />
-                </Border>
-                <Border BackgroundColor="#FFEDD5" Stroke="#FB923C" StrokeThickness="1.5" StrokeShape="RoundRectangle 12" Padding="10,5">
-                    <Label Text="{Binding CurrentStreak, StringFormat='🔥 {0} Seri'}"
-                           FontSize="13"
-                           FontAttributes="Bold"
-                           TextColor="#C2410C" />
-                </Border>
-                <Border BackgroundColor="#FEF9C3" Stroke="#FACC15" StrokeThickness="1.5" StrokeShape="RoundRectangle 12" Padding="10,5">
-                    <Label Text="{Binding TotalScore, StringFormat='⭐ {0}'}"
-                           FontSize="13"
-                           FontAttributes="Bold"
-                           TextColor="#854D0E" />
-                </Border>
-            </HorizontalStackLayout>
+            <!-- Sağ Taraf Rozetler ve Yeni Oyun Butonu (Üst üste binmez) -->
+            <Border Grid.Column="1"
+                    BackgroundColor="{Binding TimerBadgeBackground}"
+                    Stroke="{Binding TimerBadgeBorder}"
+                    StrokeThickness="1.5"
+                    StrokeShape="RoundRectangle 10"
+                    Padding="7,4"
+                    HorizontalOptions="Center"
+                    VerticalOptions="Center">
+                <Label Text="{Binding TimerText}"
+                       FontSize="12"
+                       FontAttributes="Bold"
+                       TextColor="{Binding TimerBadgeTextColor}" />
+            </Border>
 
-            <Button Grid.Column="3"
-                    Text="🔄 Yeni Oyun"
+            <Border Grid.Column="2"
+                    BackgroundColor="#FFEDD5"
+                    Stroke="#FB923C"
+                    StrokeThickness="1.5"
+                    StrokeShape="RoundRectangle 10"
+                    Padding="7,4"
+                    VerticalOptions="Center">
+                <Label Text="{Binding CurrentStreak, StringFormat='🔥 {0}'}"
+                       FontSize="12"
+                       FontAttributes="Bold"
+                       TextColor="#C2410C" />
+            </Border>
+
+            <Border Grid.Column="3"
+                    BackgroundColor="#FEF9C3"
+                    Stroke="#FACC15"
+                    StrokeThickness="1.5"
+                    StrokeShape="RoundRectangle 10"
+                    Padding="7,4"
+                    VerticalOptions="Center">
+                <Label Text="{Binding TotalScore, StringFormat='⭐ {0}'}"
+                       FontSize="12"
+                       FontAttributes="Bold"
+                       TextColor="#854D0E" />
+            </Border>
+
+            <Button Grid.Column="4"
+                    Text="🔄 Sıfırla"
                     Command="{Binding StartNewGameCommand}"
                     BackgroundColor="#DCFCE7"
                     TextColor="#15803D"
-                    FontSize="12"
+                    FontSize="11.5"
                     FontAttributes="Bold"
-                    CornerRadius="12"
-                    HeightRequest="38"
-                    Padding="10,0" />
+                    CornerRadius="10"
+                    HeightRequest="34"
+                    MinimumWidthRequest="68"
+                    Padding="8,0" />
         </Grid>
 
-        <!-- Level Rozeti, İlerleme, Süre Çubuğu ve Çevrimdışı Bilgi Bandı -->
-        <VerticalStackLayout Grid.Row="1" Spacing="5">
-            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" VerticalOptions="Center">
-                <Border Grid.Column="0" BackgroundColor="#DBEAFE" Stroke="#3B82F6" StrokeThickness="1.5" StrokeShape="RoundRectangle 10" Padding="8,3">
-                    <Label Text="{Binding LevelBadgeText}" FontSize="12" FontAttributes="Bold" TextColor="#1D4ED8" />
+        <!-- 2. Level Rozeti, İlerleme ve Süre Çubuğu -->
+        <VerticalStackLayout Grid.Row="1" Spacing="4">
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6" VerticalOptions="Center">
+                <Border Grid.Column="0" BackgroundColor="#DBEAFE" Stroke="#3B82F6" StrokeThickness="1.5" StrokeShape="RoundRectangle 8" Padding="7,2">
+                    <Label Text="{Binding LevelBadgeText}" FontSize="11" FontAttributes="Bold" TextColor="#1D4ED8" />
                 </Border>
                 <Label Grid.Column="1"
                        Text="{Binding ProgressText}"
-                       FontSize="12"
+                       FontSize="11"
                        FontAttributes="Bold"
                        TextColor="#334155"
+                       LineBreakMode="TailTruncation"
                        VerticalOptions="Center"
                        HorizontalTextAlignment="End" />
             </Grid>
-            <Label Text="{Binding LevelRuleText}"
-                   FontSize="11.5"
-                   FontAttributes="Bold"
-                   TextColor="#64748B"
-                   HorizontalTextAlignment="Center" />
             <ProgressBar Progress="{Binding TimerProgress}"
                          ProgressColor="{Binding TimerBadgeBorder}"
                          BackgroundColor="#E2E8F0"
                          HeightRequest="6" />
-            <Border IsVisible="{Binding IsOfflineBannerVisible}"
-                    BackgroundColor="#FEF3C7"
-                    Stroke="#F59E0B"
-                    StrokeThickness="1"
-                    StrokeShape="RoundRectangle 10"
-                    Padding="8,4">
-                <Label Text="{Binding OfflineBannerText}"
-                       FontSize="12"
-                       TextColor="#92400E"
-                       HorizontalTextAlignment="Center" />
-            </Border>
         </VerticalStackLayout>
 
-        <!-- Ana Oyun Alanı -->
-        <ScrollView Grid.Row="2">
-            <VerticalStackLayout Spacing="12">
+        <!-- 3. Ana Oyun Alanı: SCROLL YOK, TİTREME YOK, TÜM ŞIKLAR EKRANDA SABİT -->
+        <Grid Grid.Row="2" RowDefinitions="*,Auto,Auto" RowSpacing="8">
 
-                <!-- Oturum Tamamlandı Kartı -->
-                <Border IsVisible="{Binding IsSessionCompleted}"
-                        BackgroundColor="#DCFCE7"
-                        Stroke="#22C55E"
-                        StrokeThickness="3"
-                        StrokeShape="RoundRectangle 24"
-                        Padding="24"
-                        Margin="0,20,0,0">
-                    <VerticalStackLayout Spacing="14" HorizontalOptions="Center">
-                        <Label Text="🏆 Şampiyonluk Turu Bitti!" FontSize="28" FontAttributes="Bold" TextColor="#15803D" HorizontalTextAlignment="Center" />
-                        <Label Text="{Binding CompletedSummaryText}" FontSize="16" FontAttributes="Bold" TextColor="#166534" HorizontalTextAlignment="Center" />
-                        <Button Text="🔄 Level 1'den Yeni Oyun Başlat"
-                                Command="{Binding StartNewGameCommand}"
-                                BackgroundColor="#58CC02"
+            <!-- Soru Kartı (Ekranın kalan yüksekliğine otomatik uyum sağlar) -->
+            <Border Grid.Row="0"
+                    x:Name="QuestionCardBorder"
+                    BackgroundColor="#FFFFFF"
+                    Stroke="#38BDF8"
+                    StrokeThickness="2.5"
+                    StrokeShape="RoundRectangle 20"
+                    Padding="12,10">
+                <Grid RowDefinitions="*,Auto" RowSpacing="8">
+
+                    <Border Grid.Row="0"
+                            Stroke="#E2E8F0"
+                            StrokeThickness="1"
+                            StrokeShape="RoundRectangle 14"
+                            BackgroundColor="#F8FAFC"
+                            Padding="6"
+                            HorizontalOptions="Fill"
+                            VerticalOptions="Fill">
+                        <Image Source="{Binding CurrentCard.ImageFile}"
+                               Aspect="AspectFit"
+                               HorizontalOptions="Fill"
+                               VerticalOptions="Fill" />
+                    </Border>
+
+                    <!-- İngilizce İfade ve Hoparlör (TTS) Butonu -->
+                    <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="8" VerticalOptions="Center">
+                        <Label Grid.Column="0"
+                               Text="{Binding CurrentCard.English}"
+                               FontSize="20"
+                               FontAttributes="Bold"
+                               TextColor="#0284C7"
+                               VerticalOptions="Center"
+                               HorizontalTextAlignment="Center" />
+                        <Button Grid.Column="1"
+                                Text="🔊 Dinle"
+                                Command="{Binding SpeakEnglishCommand}"
+                                BackgroundColor="#1CB0F6"
                                 TextColor="#FFFFFF"
-                                FontSize="18"
+                                FontSize="13"
                                 FontAttributes="Bold"
-                                CornerRadius="16"
-                                HeightRequest="54" />
-                    </VerticalStackLayout>
+                                CornerRadius="12"
+                                HeightRequest="38"
+                                Padding="10,0" />
+                    </Grid>
+                </Grid>
+            </Border>
+
+            <!-- Sabit Yüksekliği Korunan Durum / Geri Bildirim Bandı (Görünür/Gizli olduğunda ekranı titretmez!) -->
+            <Grid Grid.Row="1" HeightRequest="42">
+                <!-- Normalde Level Kuralı görünür -->
+                <Border BackgroundColor="#F1F5F9"
+                        Stroke="#CBD5E1"
+                        StrokeThickness="1"
+                        StrokeShape="RoundRectangle 12"
+                        Padding="8,4"
+                        VerticalOptions="Fill">
+                    <Label Text="{Binding LevelRuleText}"
+                           TextColor="#475569"
+                           FontSize="11.5"
+                           FontAttributes="Bold"
+                           HorizontalTextAlignment="Center"
+                           VerticalTextAlignment="Center" />
                 </Border>
 
-                <!-- Soru Kartı (Resim + İngilizce İfade + Sesli Okuma) -->
-                <Border x:Name="QuestionCardBorder"
-                        BackgroundColor="#FFFFFF"
-                        Stroke="#38BDF8"
-                        StrokeThickness="3"
-                        StrokeShape="RoundRectangle 24"
-                        Padding="16,16">
-                    <VerticalStackLayout Spacing="12" HorizontalOptions="Center">
-
-                        <Border Stroke="#E2E8F0"
-                                StrokeThickness="1"
-                                StrokeShape="RoundRectangle 18"
-                                BackgroundColor="#F8FAFC"
-                                Padding="6"
-                                HorizontalOptions="Center">
-                            <Image Source="{Binding CurrentCard.ImageFile}"
-                                   HeightRequest="210"
-                                   WidthRequest="230"
-                                   Aspect="AspectFit" />
-                        </Border>
-
-                        <!-- İngilizce İfade ve Hoparlör (TTS) Butonu -->
-                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10" VerticalOptions="Center" HorizontalOptions="Center">
-                            <Label Grid.Column="0"
-                                   Text="{Binding CurrentCard.English}"
-                                   FontSize="24"
-                                   FontAttributes="Bold"
-                                   TextColor="#0284C7"
-                                   VerticalOptions="Center"
-                                   HorizontalTextAlignment="Center" />
-                            <Button Grid.Column="1"
-                                    Text="🔊 Dinle"
-                                    Command="{Binding SpeakEnglishCommand}"
-                                    BackgroundColor="#1CB0F6"
-                                    TextColor="#FFFFFF"
-                                    FontSize="14"
-                                    FontAttributes="Bold"
-                                    CornerRadius="14"
-                                    HeightRequest="42"
-                                    Padding="12,0" />
-                        </Grid>
-
-                    </VerticalStackLayout>
-                </Border>
-
-                <!-- Geri Bildirim Mesajı -->
+                <!-- Cevap verildiğinde üzerinde geri bildirim görünür (ekran boyutu hiç oynamaz) -->
                 <Border IsVisible="{Binding HasFeedback}"
-                        BackgroundColor="#F1F5F9"
+                        BackgroundColor="#F8FAFC"
                         Stroke="{Binding FeedbackColor}"
                         StrokeThickness="2"
-                        StrokeShape="RoundRectangle 14"
-                        Padding="12,8">
+                        StrokeShape="RoundRectangle 12"
+                        Padding="8,4"
+                        VerticalOptions="Fill">
                     <Label Text="{Binding FeedbackMessage}"
                            TextColor="{Binding FeedbackColor}"
-                           FontSize="16"
+                           FontSize="12.5"
                            FontAttributes="Bold"
-                           HorizontalTextAlignment="Center" />
+                           MaxLines="2"
+                           LineBreakMode="TailTruncation"
+                           HorizontalTextAlignment="Center"
+                           VerticalTextAlignment="Center" />
                 </Border>
+            </Grid>
 
-                <!-- 4 Şıklı Cevap Butonları -->
-                <VerticalStackLayout BindableLayout.ItemsSource="{Binding Options}" Spacing="10">
-                    <BindableLayout.ItemTemplate>
-                        <DataTemplate x:DataType="vm:ChoiceOptionItem">
-                            <Border BackgroundColor="{Binding BackgroundColor}"
-                                    Stroke="{Binding BorderColor}"
-                                    StrokeThickness="2.5"
-                                    StrokeShape="RoundRectangle 18"
-                                    Padding="16,14">
-                                <Border.GestureRecognizers>
-                                    <TapGestureRecognizer
-                                        Command="{Binding Source={RelativeSource AncestorType={x:Type vm:MultipleChoiceViewModel}}, Path=SelectOptionCommand}"
-                                        CommandParameter="{Binding .}" />
-                                </Border.GestureRecognizers>
-                                <Label Text="{Binding Text}"
-                                       TextColor="{Binding TextColor}"
-                                       FontSize="18"
-                                       FontAttributes="Bold"
-                                       HorizontalTextAlignment="Center"
-                                       VerticalTextAlignment="Center" />
-                            </Border>
-                        </DataTemplate>
-                    </BindableLayout.ItemTemplate>
-                </VerticalStackLayout>
-
+            <!-- 4 Şıklı Cevap Butonları (Tümü ekranda sabit, kaydırmasız) -->
+            <VerticalStackLayout Grid.Row="2"
+                                 BindableLayout.ItemsSource="{Binding Options}"
+                                 Spacing="7">
+                <BindableLayout.ItemTemplate>
+                    <DataTemplate x:DataType="vm:ChoiceOptionItem">
+                        <Border BackgroundColor="{Binding BackgroundColor}"
+                                Stroke="{Binding BorderColor}"
+                                StrokeThickness="2"
+                                StrokeShape="RoundRectangle 14"
+                                HeightRequest="46"
+                                Padding="12,0">
+                            <Border.GestureRecognizers>
+                                <TapGestureRecognizer
+                                    Command="{Binding Source={RelativeSource AncestorType={x:Type vm:MultipleChoiceViewModel}}, Path=SelectOptionCommand}"
+                                    CommandParameter="{Binding .}" />
+                            </Border.GestureRecognizers>
+                            <Label Text="{Binding Text}"
+                                   TextColor="{Binding TextColor}"
+                                   FontSize="16"
+                                   FontAttributes="Bold"
+                                   HorizontalTextAlignment="Center"
+                                   VerticalTextAlignment="Center" />
+                        </Border>
+                    </DataTemplate>
+                </BindableLayout.ItemTemplate>
             </VerticalStackLayout>
-        </ScrollView>
+
+            <!-- Oturum Tamamlandı Katmanı (Tüm ekranın üstünde açılır) -->
+            <Border Grid.Row="0"
+                    Grid.RowSpan="3"
+                    IsVisible="{Binding IsSessionCompleted}"
+                    BackgroundColor="#DCFCE7"
+                    Stroke="#22C55E"
+                    StrokeThickness="3"
+                    StrokeShape="RoundRectangle 24"
+                    Padding="24"
+                    VerticalOptions="Center">
+                <VerticalStackLayout Spacing="14" HorizontalOptions="Center">
+                    <Label Text="🏆 Şampiyonluk Turu Bitti!" FontSize="26" FontAttributes="Bold" TextColor="#15803D" HorizontalTextAlignment="Center" />
+                    <Label Text="{Binding CompletedSummaryText}" FontSize="15" FontAttributes="Bold" TextColor="#166534" HorizontalTextAlignment="Center" />
+                    <Button Text="🔄 Level 1'den Yeni Oyun Başlat"
+                            Command="{Binding StartNewGameCommand}"
+                            BackgroundColor="#58CC02"
+                            TextColor="#FFFFFF"
+                            FontSize="17"
+                            FontAttributes="Bold"
+                            CornerRadius="16"
+                            HeightRequest="50" />
+                </VerticalStackLayout>
+            </Border>
+
+        </Grid>
     </Grid>
 </ContentPage>

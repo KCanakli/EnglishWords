@@ -103,6 +103,6 @@ public partial class MainMenuViewModel : ObservableObject
     private async Task OpenProfileAsync()
     {
         if (Shell.Current is not null)
-            await Shell.Current.GoToAsync(nameof(Views.RegisterProfilePage));
+            await Shell.Current.GoToAsync($"//{nameof(Views.RegisterProfilePage)}");
     }
 }
