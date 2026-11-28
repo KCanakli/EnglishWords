@@ -55,17 +55,29 @@
                     Padding="10,0" />
         </Grid>
 
-        <!-- İlerleme, Süre Çubuğu ve Çevrimdışı Bilgi Bandı -->
+        <!-- Level Rozeti, İlerleme, Süre Çubuğu ve Çevrimdışı Bilgi Bandı -->
         <VerticalStackLayout Grid.Row="1" Spacing="5">
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" VerticalOptions="Center">
+                <Border Grid.Column="0" BackgroundColor="#DBEAFE" Stroke="#3B82F6" StrokeThickness="1.5" StrokeShape="RoundRectangle 10" Padding="8,3">
+                    <Label Text="{Binding LevelBadgeText}" FontSize="12" FontAttributes="Bold" TextColor="#1D4ED8" />
+                </Border>
+                <Label Grid.Column="1"
+                       Text="{Binding ProgressText}"
+                       FontSize="12"
+                       FontAttributes="Bold"
+                       TextColor="#334155"
+                       VerticalOptions="Center"
+                       HorizontalTextAlignment="End" />
+            </Grid>
+            <Label Text="{Binding LevelRuleText}"
+                   FontSize="11.5"
+                   FontAttributes="Bold"
+                   TextColor="#64748B"
+                   HorizontalTextAlignment="Center" />
             <ProgressBar Progress="{Binding TimerProgress}"
                          ProgressColor="{Binding TimerBadgeBorder}"
                          BackgroundColor="#E2E8F0"
                          HeightRequest="6" />
-            <Label Text="{Binding ProgressText}"
-                   FontSize="13"
-                   FontAttributes="Bold"
-                   TextColor="#64748B"
-                   HorizontalTextAlignment="Center" />
             <Border IsVisible="{Binding IsOfflineBannerVisible}"
                     BackgroundColor="#FEF3C7"
                     Stroke="#F59E0B"
@@ -92,9 +104,9 @@
                         Padding="24"
                         Margin="0,20,0,0">
                     <VerticalStackLayout Spacing="14" HorizontalOptions="Center">
-                        <Label Text="🏆 Tebrikler!" FontSize="30" FontAttributes="Bold" TextColor="#15803D" HorizontalTextAlignment="Center" />
-                        <Label Text="40 kartın tamamını başarıyla tamamladın!" FontSize="17" TextColor="#166534" HorizontalTextAlignment="Center" />
-                        <Button Text="🔄 Yeni Oyun Başlat"
+                        <Label Text="🏆 Şampiyonluk Turu Bitti!" FontSize="28" FontAttributes="Bold" TextColor="#15803D" HorizontalTextAlignment="Center" />
+                        <Label Text="{Binding CompletedSummaryText}" FontSize="16" FontAttributes="Bold" TextColor="#166534" HorizontalTextAlignment="Center" />
+                        <Button Text="🔄 Level 1'den Yeni Oyun Başlat"
                                 Command="{Binding StartNewGameCommand}"
                                 BackgroundColor="#58CC02"
                                 TextColor="#FFFFFF"

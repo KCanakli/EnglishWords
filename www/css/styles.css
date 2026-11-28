@@ -472,6 +472,45 @@ body {
   gap: 5px;
 }
 
+.level-bar-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.level-pill {
+  padding: 3px 10px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 900;
+  border: 1.5px solid transparent;
+}
+
+.level-pill-blue {
+  background: #DBEAFE;
+  border-color: #3B82F6;
+  color: #1D4ED8;
+}
+
+.level-pill-purple {
+  background: #F3E8FF;
+  border-color: #A855F7;
+  color: #6B21A8;
+}
+
+.level-rule-caption {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #475569;
+  text-align: center;
+}
+
+.feedback-banner {
+  white-space: pre-line;
+}
+
 .timer-track {
   width: 100%;
   height: 7px;

@@ -1,7 +1,11 @@
 /**
- * EnglishWords - Vercel Web Uygulaması
- * Mobil (.NET MAUI) sürümündeki tüm oyun kuralları, 30sn/90sn soru sayaçları,
- * 8/4 aralıklı tekrar kuyruğu ve canlı Supabase senkronizasyonu ile birebir uyumludur.
+ * EnglishWords - Vercel Web Uygulaması (5-Level & Şampiyonluk Mimarisi)
+ * - Level 1 (10 Soru): Kart 1..10. Tüm sorular doğru cevaplanana kadar 2. level'a geçilmez (yanlış yapılan tekrar sorulur).
+ * - Level 2 (20 Soru): 2 soru Level 2'den + 2 soru Level 1'den (10 L2 + 10 L1). Arka arkaya hatasız tamamlanmalı; yanlışta Level 2 en baştan başlar!
+ * - Level 3 (30 Soru): 2 soru Level 3'ten + 2 soru Level 2'den + 1 soru Level 1'den (10 L3 + 10 L2 + 10 L1). Arka arkaya hatasız tamamlanmalı; yanlışta Level 3 en baştan başlar!
+ * - Level 4 (40 Soru): 2 soru Level 4'ten + 2 soru Level 3'ten + 1 soru Level 2'den + 1 soru Level 1'den (10 L4 + 10 L3 + 10 L2 + 10 L1). Arka arkaya hatasız tamamlanmalı; yanlışta Level 4 en baştan başlar!
+ * - Level 5 - Süper Level (40 Soru): 40 sorunun tamamı karışık sorulur.
+ * - Şampiyon: En kısa zamanda en çok doğru soru çözen öğrenci olur.
  */
 
 const APP_CONFIG = {
@@ -14,8 +18,8 @@ const APP_CONFIG = {
 
 const STORAGE_KEYS = {
   userProfile: "ew_user_profile_v1",
-  stateMc: "ew_game_state_multiple_choice_v1",
-  stateHm: "ew_game_state_hangman_v1"
+  stateMc: "ew_game_state_mc_v2",
+  stateHm: "ew_game_state_hm_v2"
 };
 
 let allCards = [];
@@ -27,6 +31,7 @@ let mcCurrentCard = null;
 let mcLocked = false;
 let mcTimerId = null;
 let mcRemainingSec = APP_CONFIG.mcTimeLimitSec;
+let mcQuestionStartMs = 0;
 
 // Harf Tahmin (Hangman) Oturum Değişkenleri
 let hmState = null;
@@ -38,6 +43,7 @@ let hmLocked = false;
 let hmTimerId = null;
 let hmRemainingSec = APP_CONFIG.hmTimeLimitSec;
 let hmHintTimeoutId = null;
+let hmQuestionStartMs = 0;
 
 // ==================== BAŞLATMA ====================
 
@@ -64,18 +70,15 @@ async function loadCardsCatalog() {
 }
 
 function bindEvents() {
-  // Profil
   document.getElementById("btnSaveProfile").addEventListener("click", onSaveProfile);
   document.getElementById("btnCancelProfile").addEventListener("click", () => showMainMenuView());
 
-  // Ana Menü
   document.getElementById("btnStartMc").addEventListener("click", () => startMultipleChoice(false));
   document.getElementById("btnStartHm").addEventListener("click", () => startHangman(false));
   document.getElementById("btnOpenLeaderboard").addEventListener("click", () => showLeaderboardView());
   document.getElementById("btnOpenProfile").addEventListener("click", () => showProfileView(true));
   document.getElementById("btnResetAllSessions").addEventListener("click", onResetAllSessionsFromMenu);
 
-  // Çoktan Seçmeli
   document.getElementById("btnMcBack").addEventListener("click", () => {
     stopMcTimer();
     showMainMenuView();
@@ -86,7 +89,6 @@ function bindEvents() {
     if (mcCurrentCard) speakEnglishText(mcCurrentCard.English);
   });
 
-  // Harf Tahmin (Hangman)
   document.getElementById("btnHmBack").addEventListener("click", () => {
     stopHmTimer();
     clearHmHintBanner();
@@ -99,11 +101,9 @@ function bindEvents() {
     if (hmCurrentCard) speakEnglishText(hmCurrentCard.English);
   });
 
-  // Puan Tablosu
   document.getElementById("btnLbBack").addEventListener("click", () => showMainMenuView());
   document.getElementById("btnLbRefresh").addEventListener("click", () => loadLeaderboardData());
 
-  // Fiziksel klavye desteği (Web üzerinde A-Z tuşlarına basıldığında Hangman'de çalışsın)
   document.addEventListener("keydown", (e) => {
     const hmSection = document.getElementById("view-hm");
     if (hmSection.classList.contains("hidden") || hmLocked || !hmCurrentCard) return;
@@ -171,9 +171,10 @@ async function supabaseRegisterOrUpdateUser(profileData) {
   return profileData;
 }
 
-async function supabaseRecordAnswerAndScore(cardId, gameMode, isCorrect, hintCount, pointsEarned) {
+async function supabaseRecordAnswerAndScore(cardId, gameMode, isCorrect, hintCount, pointsEarned, elapsedSec, currentLevel) {
   if (!currentUser) return { synced: false };
 
+  const clampedSec = Math.max(1, Math.min(300, elapsedSec || 5));
   currentUser.totalAnswered = (currentUser.totalAnswered || 0) + 1;
   if (isCorrect) {
     currentUser.correctCount = (currentUser.correctCount || 0) + 1;
@@ -181,9 +182,10 @@ async function supabaseRecordAnswerAndScore(cardId, gameMode, isCorrect, hintCou
     currentUser.wrongCount = (currentUser.wrongCount || 0) + 1;
   }
   currentUser.totalScore = (currentUser.totalScore || 0) + pointsEarned;
+  currentUser.elapsedSeconds = (currentUser.elapsedSeconds || 0) + clampedSec;
+  currentUser.reachedLevel = Math.max(currentUser.reachedLevel || 1, currentLevel || 1);
   saveLocalUser(currentUser);
 
-  // Kullanıcı çevrimdışı kayıt olmuşsa önce senkronize et
   try {
     if (currentUser.id.startsWith("local-")) {
       const tempCopy = { ...currentUser, id: null };
@@ -194,21 +196,22 @@ async function supabaseRecordAnswerAndScore(cardId, gameMode, isCorrect, hintCou
       }
     }
 
-    // 1. answer_logs tablosuna ekle
+    // Süre ve İpucu Kodlaması (Mobil APK ile %100 uyumlu: elapsedSec * 100 + hintCount)
+    const encodedHintAndDuration = (clampedSec * 100) + Math.min(99, hintCount || 0);
+
     const logRes = await fetch(`${APP_CONFIG.supabaseUrl}/rest/v1/answer_logs`, {
       method: "POST",
       headers: supabaseHeaders(false),
       body: JSON.stringify({
         user_id: currentUser.id,
         card_id: cardId,
-        game_mode: gameMode,
+        game_mode: `${gameMode}_L${currentLevel || 1}`,
         is_correct: isCorrect,
-        hint_count: hintCount,
+        hint_count: encodedHintAndDuration,
         points_earned: pointsEarned
       })
     });
 
-    // 2. users tablosundaki toplam puan ve sayaçları güncelle
     const userRes = await fetch(`${APP_CONFIG.supabaseUrl}/rest/v1/users?id=eq.${encodeURIComponent(currentUser.id)}`, {
       method: "PATCH",
       headers: supabaseHeaders(false),
@@ -228,7 +231,7 @@ async function supabaseRecordAnswerAndScore(cardId, gameMode, isCorrect, hintCou
     return { synced: true };
   } catch (err) {
     console.warn("Çevrimdışı devam ediliyor:", err);
-    setOfflineBanner("İnternet bağlantısı yok: Puanınız cihazda kaydedildi, oyun kesintisiz devam ediyor.");
+    setOfflineBanner("İnternet bağlantısı yok: Puanınız ve süreniz cihazda kaydedildi.");
     return { synced: false };
   }
 }
@@ -312,14 +315,15 @@ async function onSaveProfile() {
     totalAnswered: currentUser ? currentUser.totalAnswered || 0 : 0,
     correctCount: currentUser ? currentUser.correctCount || 0 : 0,
     wrongCount: currentUser ? currentUser.wrongCount || 0 : 0,
-    totalScore: currentUser ? currentUser.totalScore || 0 : 0
+    totalScore: currentUser ? currentUser.totalScore || 0 : 0,
+    elapsedSeconds: currentUser ? currentUser.elapsedSeconds || 0 : 0,
+    reachedLevel: currentUser ? currentUser.reachedLevel || 1 : 1
   };
 
   try {
     await supabaseRegisterOrUpdateUser(profileData);
     setOfflineBanner(null);
   } catch (err) {
-    console.warn("Supabase kayıt hatası, yerel profil oluşturuldu:", err);
     if (!profileData.id) {
       profileData.id = "local-" + Date.now();
     }
@@ -332,32 +336,35 @@ async function onSaveProfile() {
   showMainMenuView();
 }
 
-// ==================== ANA MENÜ & KUYRUK MOTORU ====================
+// ==================== 5-LEVEL OYUN MOTORU ====================
 
-function showMainMenuView() {
-  stopMcTimer();
-  stopHmTimer();
-  showView("view-menu");
-
-  if (currentUser) {
-    document.getElementById("lblWelcome").textContent = `Merhaba, ${currentUser.nickname}! 👋`;
-    document.getElementById("lblMenuTotalScore").textContent = `⭐ ${currentUser.totalScore || 0}`;
-    document.getElementById("lblMenuStats").textContent =
-      `Toplam Çözülen: ${currentUser.totalAnswered || 0}  |  ✅ Doğru: ${currentUser.correctCount || 0}  |  ❌ Yanlış: ${currentUser.wrongCount || 0}`;
+function getLevelTitle(level) {
+  switch (level) {
+    case 1: return "LEVEL 1 (10 Soru)";
+    case 2: return "LEVEL 2 (20 Soru • Hatasız)";
+    case 3: return "LEVEL 3 (30 Soru • Hatasız)";
+    case 4: return "LEVEL 4 (40 Soru • Hatasız)";
+    case 5: return "🌟 SÜPER LEVEL (40 Karışık)";
+    default: return `LEVEL ${level}`;
   }
+}
 
-  const mc = loadOrCreateSession("multiple_choice", false);
-  const hm = loadOrCreateSession("hangman", false);
+function getLevelRuleSubtitle(level) {
+  switch (level) {
+    case 1: return "1. Level'daki 10 sorunun tamamını doğru tamamla!";
+    case 2: return "2 Soru L2 + 2 Soru L1 • Yanlışta Level 2 baştan başlar!";
+    case 3: return "2 Soru L3 + 2 Soru L2 + 1 Soru L1 • Yanlışta Level 3 baştan başlar!";
+    case 4: return "2 Soru L4 + 2 Soru L3 + 1'er L2/L1 • Yanlışta Level 4 baştan başlar!";
+    case 5: return "🏆 Şampiyonluk Turu: 40 Karışık Soru • En Kısa Sürede En Çok Doğru!";
+    default: return "";
+  }
+}
 
-  document.getElementById("lblMcProgress").textContent =
-    mc.queue.length === 0
-      ? "Tamamlandı! (40/40) 🎉"
-      : `Kaldığın Yer: ${mc.solvedCardIds.length}/40 Tamamlandı (Kuyrukta ${mc.queue.length} soru)`;
-
-  document.getElementById("lblHmProgress").textContent =
-    hm.queue.length === 0
-      ? "Tamamlandı! (40/40) 🎉"
-      : `Kaldığın Yer: ${hm.solvedCardIds.length}/40 Tamamlandı (Kuyrukta ${hm.queue.length} soru)`;
+function formatDuration(sec) {
+  const s = Math.max(0, Math.floor(sec || 0));
+  const mins = String(Math.floor(s / 60)).padStart(2, "0");
+  const secs = String(s % 60).padStart(2, "0");
+  return `${mins}:${secs}`;
 }
 
 function shuffleArray(arr) {
@@ -369,6 +376,75 @@ function shuffleArray(arr) {
   return copy;
 }
 
+function rangeIds(start, count) {
+  const arr = [];
+  for (let i = 0; i < count; i++) arr.push(start + i);
+  return arr;
+}
+
+/**
+ * 40 soruyu 10'ar adetlik 4 havuza böler ve ilgili level'ın ağırlıklı soru sırasını oluşturur:
+ * Level 1: 1..10 (10 soru)
+ * Level 2: 2xL2 + 2xL1 (20 soru)
+ * Level 3: 2xL3 + 2xL2 + 1xL1 + kalan L1 (30 soru)
+ * Level 4: 2xL4 + 2xL3 + 1xL2 + 1xL1 + kalan L2/L1 (40 soru)
+ * Level 5 (Süper Level): 1..40 tamamen karışık (40 soru)
+ */
+function buildLevelQueue(level) {
+  const l1 = shuffleArray(rangeIds(1, 10));
+  const l2 = shuffleArray(rangeIds(11, 10));
+  const l3 = shuffleArray(rangeIds(21, 10));
+  const l4 = shuffleArray(rangeIds(31, 10));
+
+  if (level === 1) {
+    return l1;
+  }
+
+  if (level === 2) {
+    const q = [];
+    let i2 = 0, i1 = 0;
+    while (i2 < l2.length || i1 < l1.length) {
+      for (let k = 0; k < 2 && i2 < l2.length; k++) q.push(l2[i2++]);
+      for (let k = 0; k < 2 && i1 < l1.length; k++) q.push(l1[i1++]);
+    }
+    return q;
+  }
+
+  if (level === 3) {
+    const q = [];
+    let i3 = 0, i2 = 0, i1 = 0;
+    while (i3 < l3.length || i2 < l2.length || i1 < l1.length) {
+      for (let k = 0; k < 2 && i3 < l3.length; k++) q.push(l3[i3++]);
+      for (let k = 0; k < 2 && i2 < l2.length; k++) q.push(l2[i2++]);
+      for (let k = 0; k < 1 && i1 < l1.length; k++) q.push(l1[i1++]);
+    }
+    return q;
+  }
+
+  if (level === 4) {
+    const q = [];
+    let i4 = 0, i3 = 0, i2 = 0, i1 = 0;
+    while (i4 < l4.length || i3 < l3.length || i2 < l2.length || i1 < l1.length) {
+      for (let k = 0; k < 2 && i4 < l4.length; k++) q.push(l4[i4++]);
+      for (let k = 0; k < 2 && i3 < l3.length; k++) q.push(l3[i3++]);
+      for (let k = 0; k < 1 && i2 < l2.length; k++) q.push(l2[i2++]);
+      for (let k = 0; k < 1 && i1 < l1.length; k++) q.push(l1[i1++]);
+    }
+    return q;
+  }
+
+  return shuffleArray(rangeIds(1, 40));
+}
+
+function configureLevel(state, level) {
+  state.currentLevel = level;
+  state.queue = buildLevelQueue(level);
+  state.levelTotalQuestions = state.queue.length;
+  state.levelCorrectProgress = 0;
+  state.levelElapsedSeconds = 0;
+  state.isAllLevelsCompleted = false;
+}
+
 function loadOrCreateSession(gameMode, forceNew) {
   const key = gameMode === "multiple_choice" ? STORAGE_KEYS.stateMc : STORAGE_KEYS.stateHm;
   if (!forceNew) {
@@ -376,22 +452,27 @@ function loadOrCreateSession(gameMode, forceNew) {
       const raw = localStorage.getItem(key);
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (parsed && Array.isArray(parsed.queue)) {
+        if (parsed && Array.isArray(parsed.queue) && parsed.currentLevel >= 1 && parsed.currentLevel <= 5) {
           return parsed;
         }
       }
     } catch { }
   }
 
-  const allIds = allCards.map(c => c.Id);
   const freshState = {
     gameMode,
-    queue: shuffleArray(allIds),
+    currentLevel: 1,
+    queue: [],
+    levelTotalQuestions: 10,
+    levelCorrectProgress: 0,
+    levelElapsedSeconds: 0,
+    totalElapsedSeconds: 0,
     solvedCardIds: [],
-    repeatedOnceCardIds: [],
     sessionScore: 0,
-    currentStreak: 0
+    currentStreak: 0,
+    isAllLevelsCompleted: false
   };
+  configureLevel(freshState, 1);
   saveSession(freshState);
   return freshState;
 }
@@ -401,12 +482,20 @@ function saveSession(state) {
   localStorage.setItem(key, JSON.stringify(state));
 }
 
-/**
- * Tekrar Kuyruk Algoritması:
- * - Doğru cevap: Kart, mevcut sıradan 8 soru sonrasına (oturum başına en fazla 1 tekrar) eklenir.
- * - Yanlış cevap: 0 puan. Kart, mevcut sıradan 4 soru sonrasına (kalan < 4 ise en sona) tekrar eklenir.
- */
-function advanceQueueOnAnswer(state, cardId, isCorrect, pointsEarned) {
+function processLevelAnswer(state, cardId, isCorrect, pointsEarned, elapsedSec) {
+  const res = {
+    previousLevel: state.currentLevel,
+    newLevel: state.currentLevel,
+    levelAdvanced: false,
+    levelRestarted: false,
+    gameCompleted: false,
+    statusMessage: ""
+  };
+
+  const clampedSec = Math.max(1, Math.min(120, elapsedSec || 3));
+  state.levelElapsedSeconds = (state.levelElapsedSeconds || 0) + clampedSec;
+  state.totalElapsedSeconds = (state.totalElapsedSeconds || 0) + clampedSec;
+
   if (state.queue.length > 0 && state.queue[0] === cardId) {
     state.queue.shift();
   } else {
@@ -417,27 +506,82 @@ function advanceQueueOnAnswer(state, cardId, isCorrect, pointsEarned) {
   if (isCorrect) {
     state.currentStreak = (state.currentStreak || 0) + 1;
     state.sessionScore = (state.sessionScore || 0) + pointsEarned;
+    state.levelCorrectProgress = (state.levelCorrectProgress || 0) + 1;
 
     if (!state.solvedCardIds.includes(cardId)) {
       state.solvedCardIds.push(cardId);
     }
 
-    if (!state.repeatedOnceCardIds.includes(cardId)) {
-      state.repeatedOnceCardIds.push(cardId);
-      const insertIdx = Math.min(8, state.queue.length);
-      state.queue.splice(insertIdx, 0, cardId);
+    if (state.queue.length === 0) {
+      if (state.currentLevel < 5) {
+        const nextLevel = state.currentLevel + 1;
+        configureLevel(state, nextLevel);
+        res.levelAdvanced = true;
+        res.newLevel = nextLevel;
+        res.statusMessage = nextLevel === 5
+          ? "🌟 Tebrikler! 4. Level Bitti! Şimdi 5. LEVEL (SÜPER LEVEL - 40 Karışık Soru) Başlıyor!"
+          : `🎉 Tebrikler! Level ${res.previousLevel} Tamamlandı! LEVEL ${nextLevel} Başlıyor!`;
+      } else {
+        state.isAllLevelsCompleted = true;
+        res.gameCompleted = true;
+        res.statusMessage = `🏆 SÜPER LEVEL TAMAMLANDI! ${state.levelCorrectProgress}/40 Doğru • Süre: ${formatDuration(state.levelElapsedSeconds)}`;
+      }
     }
   } else {
     state.currentStreak = 0;
-    const insertIdx = state.queue.length < 4 ? state.queue.length : 4;
-    state.queue.splice(insertIdx, 0, cardId);
+
+    if (state.currentLevel === 1) {
+      // 1. Level: Tüm sorulara doğru cevap verilene kadar 2. level'a geçme -> yanlış yapılan soruyu kuyruk sonuna ekle
+      state.queue.push(cardId);
+      res.statusMessage = "1. Level: Tüm sorular doğru olana kadar bu soru tekrar sorulacak!";
+    } else if (state.currentLevel >= 2 && state.currentLevel <= 4) {
+      // 2., 3. ve 4. Level: Tüm sorular arka arkaya doğru cevaplanmalı; her yanlışta level en baştan başlar!
+      const lvl = state.currentLevel;
+      configureLevel(state, lvl);
+      res.levelRestarted = true;
+      res.statusMessage = `⚠️ Level ${lvl}'de hata yaptın! Kural gereği Level ${lvl} en baştan (0/${state.levelTotalQuestions}) başladı!`;
+    } else {
+      // 5. Level (Süper Level): 40 karışık soru devam eder
+      if (state.queue.length === 0) {
+        state.isAllLevelsCompleted = true;
+        res.gameCompleted = true;
+        res.statusMessage = `🏆 SÜPER LEVEL TAMAMLANDI! ${state.levelCorrectProgress}/40 Doğru • Süre: ${formatDuration(state.levelElapsedSeconds)}`;
+      }
+    }
   }
 
   saveSession(state);
+  return res;
+}
+
+function showMainMenuView() {
+  stopMcTimer();
+  stopHmTimer();
+  showView("view-menu");
+
+  if (currentUser) {
+    document.getElementById("lblWelcome").textContent = `Merhaba, ${currentUser.nickname}! 👋`;
+    document.getElementById("lblMenuTotalScore").textContent = `⭐ ${currentUser.totalScore || 0}`;
+    document.getElementById("lblMenuStats").textContent =
+      `Toplam Çözülen: ${currentUser.totalAnswered || 0}  |  ✅ Doğru: ${currentUser.correctCount || 0}  |  ⏱️ Süre: ${formatDuration(currentUser.elapsedSeconds || 0)}`;
+  }
+
+  const mc = loadOrCreateSession("multiple_choice", false);
+  const hm = loadOrCreateSession("hangman", false);
+
+  document.getElementById("lblMcProgress").textContent =
+    mc.isAllLevelsCompleted
+      ? `🏆 5 Level Tamamlandı! (${mc.levelCorrectProgress}/40 Doğru)`
+      : `Aktif: ${getLevelTitle(mc.currentLevel)} • İlerleme: ${mc.levelCorrectProgress}/${mc.levelTotalQuestions}`;
+
+  document.getElementById("lblHmProgress").textContent =
+    hm.isAllLevelsCompleted
+      ? `🏆 5 Level Tamamlandı! (${hm.levelCorrectProgress}/40 Doğru)`
+      : `Aktif: ${getLevelTitle(hm.currentLevel)} • İlerleme: ${hm.levelCorrectProgress}/${hm.levelTotalQuestions}`;
 }
 
 function onResetAllSessionsFromMenu() {
-  if (!confirm("Yerel oyun ilerlemeniz sıfırlanacak ve 40 kart yeniden karıştırılacak (Supabase'deki toplam puanınız silinmez). Devam etmek istiyor musunuz?")) {
+  if (!confirm("Level ilerlemeniz sıfırlanacak ve Level 1'den yeniden başlayacak (Supabase'deki toplam puanınız silinmez). Devam etmek istiyor musunuz?")) {
     return;
   }
   loadOrCreateSession("multiple_choice", true);
@@ -476,7 +620,7 @@ function startMultipleChoice(forceNew) {
 }
 
 function onConfirmNewMcGame() {
-  if (!confirm("Çoktan seçmeli oyun ilerlemeniz sıfırlanacak ve 40 kart yeniden karıştırılacak (Toplam puanınız korunur). Devam edilsin mi?")) {
+  if (!confirm("Çoktan seçmeli oyun ilerlemeniz Level 1'den yeniden başlayacak (Toplam puanınız korunur). Devam edilsin mi?")) {
     return;
   }
   startMultipleChoice(true);
@@ -486,8 +630,10 @@ function syncMcHeader() {
   document.getElementById("mcStreakBadge").textContent = `🔥 ${mcState ? mcState.currentStreak : 0} Seri`;
   document.getElementById("mcScoreBadge").textContent = `⭐ ${currentUser ? currentUser.totalScore || 0 : 0}`;
   if (mcState) {
+    document.getElementById("mcLevelBadge").textContent = getLevelTitle(mcState.currentLevel);
+    document.getElementById("mcLevelRuleText").textContent = getLevelRuleSubtitle(mcState.currentLevel);
     document.getElementById("mcProgressText").textContent =
-      `Çözülen: ${mcState.solvedCardIds.length}/40 • Kuyruk: ${mcState.queue.length}`;
+      `Lv.${mcState.currentLevel}/5 • Doğru: ${mcState.levelCorrectProgress}/${mcState.levelTotalQuestions} • Kalan: ${mcState.queue.length} • ⏱️ ${formatDuration(mcState.levelElapsedSeconds)}`;
   }
 }
 
@@ -500,9 +646,13 @@ function loadNextMcCard() {
 
   syncMcHeader();
 
-  if (!mcState || mcState.queue.length === 0) {
+  if (!mcState || mcState.isAllLevelsCompleted || mcState.queue.length === 0) {
     document.getElementById("mcCompletedBox").classList.remove("hidden");
     document.getElementById("mcQuestionArea").classList.add("hidden");
+    if (mcState) {
+      document.getElementById("mcCompletedSummary").textContent =
+        `5. Level (Süper Level) Tamamlandı! ✅ Doğru: ${mcState.levelCorrectProgress}/40 | ⏱️ Süre: ${formatDuration(mcState.levelElapsedSeconds)}`;
+    }
     return;
   }
 
@@ -515,7 +665,6 @@ function loadNextMcCard() {
   document.getElementById("mcCardImage").src = `/cards/${mcCurrentCard.ImageFile}`;
   document.getElementById("mcEnglishText").textContent = mcCurrentCard.English;
 
-  // 1 doğru + 3 yanlış şık
   const distractors = shuffleArray(allCards.filter(c => c.Id !== mcCurrentCard.Id)).slice(0, 3);
   const options = shuffleArray([
     { cardId: mcCurrentCard.Id, text: mcCurrentCard.Turkish, isCorrect: true },
@@ -534,6 +683,7 @@ function loadNextMcCard() {
     container.appendChild(btn);
   });
 
+  mcQuestionStartMs = Date.now();
   startMcTimer();
 }
 
@@ -591,15 +741,22 @@ async function onMcTimeout() {
     }
   });
 
-  showFeedback("mcFeedbackBox", `⏰ Süre Doldu (30 sn)! Doğrusu: ${mcCurrentCard.Turkish}`, false);
+  const correctTr = mcCurrentCard.Turkish;
+  const cardId = mcCurrentCard.Id;
+  const res = processLevelAnswer(mcState, cardId, false, 0, APP_CONFIG.mcTimeLimitSec);
+
+  const msg = res.levelRestarted
+    ? `⏰ Süre Doldu! Doğrusu: ${correctTr}\n${res.statusMessage}`
+    : `⏰ Süre Doldu (30 sn)! Doğrusu: ${correctTr}`;
+
+  showFeedback("mcFeedbackBox", msg, false);
   triggerShake("mcCardBox");
 
-  advanceQueueOnAnswer(mcState, mcCurrentCard.Id, false, 0);
   syncMcHeader();
-  await supabaseRecordAnswerAndScore(mcCurrentCard.Id, "multiple_choice", false, 0, 0);
+  await supabaseRecordAnswerAndScore(cardId, "multiple_choice", false, 0, 0, APP_CONFIG.mcTimeLimitSec, mcState.currentLevel);
   syncMcHeader();
 
-  setTimeout(() => loadNextMcCard(), 1700);
+  setTimeout(() => loadNextMcCard(), res.levelRestarted ? 2300 : 1700);
 }
 
 async function onSelectMcOption(clickedBtn, option) {
@@ -607,12 +764,21 @@ async function onSelectMcOption(clickedBtn, option) {
   mcLocked = true;
   stopMcTimer();
 
+  const elapsedSec = Math.max(1, Math.min(APP_CONFIG.mcTimeLimitSec, Math.round((Date.now() - mcQuestionStartMs) / 1000)));
   const allBtns = document.querySelectorAll("#mcOptionsContainer .option-btn");
   allBtns.forEach(b => (b.disabled = true));
 
+  const correctTr = mcCurrentCard.Turkish;
+  const cardId = mcCurrentCard.Id;
+  const pts = option.isCorrect ? 10 : 0;
+  const res = processLevelAnswer(mcState, cardId, option.isCorrect, pts, elapsedSec);
+
   if (option.isCorrect) {
     clickedBtn.classList.add("opt-correct");
-    showFeedback("mcFeedbackBox", "Harika! Doğru Cevap (+10 Puan) 🎉", true);
+    const msg = (res.levelAdvanced || res.gameCompleted)
+      ? res.statusMessage
+      : `Harika! Doğru Cevap (+10 Puan • ${elapsedSec} sn) 🎉`;
+    showFeedback("mcFeedbackBox", msg, true);
     if (navigator.vibrate) {
       try { navigator.vibrate(70); } catch { }
     }
@@ -621,17 +787,19 @@ async function onSelectMcOption(clickedBtn, option) {
     allBtns.forEach(b => {
       if (b.dataset.correct === "1") b.classList.add("opt-correct");
     });
-    showFeedback("mcFeedbackBox", `Yanlış! Doğrusu: ${mcCurrentCard.Turkish}`, false);
+    const msg = res.levelRestarted
+      ? `Yanlış! Doğrusu: ${correctTr}\n${res.statusMessage}`
+      : `Yanlış! Doğrusu: ${correctTr}`;
+    showFeedback("mcFeedbackBox", msg, false);
     triggerShake("mcCardBox");
   }
 
-  const pts = option.isCorrect ? 10 : 0;
-  advanceQueueOnAnswer(mcState, mcCurrentCard.Id, option.isCorrect, pts);
   syncMcHeader();
-  await supabaseRecordAnswerAndScore(mcCurrentCard.Id, "multiple_choice", option.isCorrect, 0, pts);
+  await supabaseRecordAnswerAndScore(cardId, "multiple_choice", option.isCorrect, 0, pts, elapsedSec, mcState.currentLevel);
   syncMcHeader();
 
-  setTimeout(() => loadNextMcCard(), option.isCorrect ? 950 : 1550);
+  const delayMs = (res.levelAdvanced || res.levelRestarted) ? 2200 : (option.isCorrect ? 950 : 1550);
+  setTimeout(() => loadNextMcCard(), delayMs);
 }
 
 // ==================== MOD 2: HARF TAHMİN / HANGMAN (90 SANİYE) ====================
@@ -645,7 +813,7 @@ function startHangman(forceNew) {
 }
 
 function onConfirmNewHmGame() {
-  if (!confirm("Harf tahmin oyunu ilerlemeniz sıfırlanacak ve 40 kart yeniden karıştırılacak (Toplam puanınız korunur). Devam edilsin mi?")) {
+  if (!confirm("Harf tahmin oyunu ilerlemeniz Level 1'den yeniden başlayacak (Toplam puanınız korunur). Devam edilsin mi?")) {
     return;
   }
   startHangman(true);
@@ -664,8 +832,10 @@ function syncHmHeader() {
   document.getElementById("hmHeartsRow").textContent = heartsStr;
 
   if (hmState) {
+    document.getElementById("hmLevelBadge").textContent = getLevelTitle(hmState.currentLevel);
+    document.getElementById("hmLevelRuleText").textContent = getLevelRuleSubtitle(hmState.currentLevel);
     document.getElementById("hmProgressText").textContent =
-      `Çözülen: ${hmState.solvedCardIds.length}/40 • Kuyruk: ${hmState.queue.length}`;
+      `Lv.${hmState.currentLevel}/5 • Doğru: ${hmState.levelCorrectProgress}/${hmState.levelTotalQuestions} • ⏱️ ${formatDuration(hmState.levelElapsedSeconds)}`;
   }
 }
 
@@ -725,9 +895,13 @@ function loadNextHmCard() {
   document.getElementById("hmFeedbackBox").classList.add("hidden");
   syncHmHeader();
 
-  if (!hmState || hmState.queue.length === 0) {
+  if (!hmState || hmState.isAllLevelsCompleted || hmState.queue.length === 0) {
     document.getElementById("hmCompletedBox").classList.remove("hidden");
     document.getElementById("hmQuestionArea").classList.add("hidden");
+    if (hmState) {
+      document.getElementById("hmCompletedSummary").textContent =
+        `5. Level (Süper Level) Tamamlandı! ✅ Doğru: ${hmState.levelCorrectProgress}/40 | ⏱️ Süre: ${formatDuration(hmState.levelElapsedSeconds)}`;
+    }
     return;
   }
 
@@ -742,6 +916,7 @@ function loadNextHmCard() {
 
   renderHmMaskedWord(false);
   buildHmKeyboard();
+  hmQuestionStartMs = Date.now();
   startHmTimer();
 }
 
@@ -788,11 +963,6 @@ function updateHmTimerUI() {
   }
 }
 
-/**
- * Sınırsız Yardım / Cevabı Gör Butonu:
- * Ekranı ve A-Z klavyesini KİLİTLEMEYEN bilgi bandında 4 saniye görünür ve otomatik kaybolur.
- * Her basışta hintCount 1 artar, kazanılacak puan Math.max(1, 10 - hintCount) olur.
- */
 function onShowHangmanHint() {
   if (hmLocked || !hmCurrentCard) return;
 
@@ -838,18 +1008,24 @@ async function onGuessHmLetter(btn, letter) {
       stopHmTimer();
       clearHmHintBanner();
 
+      const elapsedSec = Math.max(1, Math.min(APP_CONFIG.hmTimeLimitSec, Math.round((Date.now() - hmQuestionStartMs) / 1000)));
       const earnedPoints = Math.max(1, 10 - hmHintCount);
-      showFeedback("hmFeedbackBox", `Harika! Doğru Tamamladın (+${earnedPoints} Puan) 🎉`, true);
+      const cardId = hmCurrentCard.Id;
+      const res = processLevelAnswer(hmState, cardId, true, earnedPoints, elapsedSec);
+
+      const msg = (res.levelAdvanced || res.gameCompleted)
+        ? res.statusMessage
+        : `Harika! Doğru Tamamladın (+${earnedPoints} Puan • ${elapsedSec} sn) 🎉`;
+      showFeedback("hmFeedbackBox", msg, true);
       if (navigator.vibrate) {
         try { navigator.vibrate(80); } catch { }
       }
 
-      advanceQueueOnAnswer(hmState, hmCurrentCard.Id, true, earnedPoints);
       syncHmHeader();
-      await supabaseRecordAnswerAndScore(hmCurrentCard.Id, "hangman", true, hmHintCount, earnedPoints);
+      await supabaseRecordAnswerAndScore(cardId, "hangman", true, hmHintCount, earnedPoints, elapsedSec, hmState.currentLevel);
       syncHmHeader();
 
-      setTimeout(() => loadNextHmCard(), 1150);
+      setTimeout(() => loadNextHmCard(), (res.levelAdvanced || res.gameCompleted) ? 2200 : 1150);
     }
   } else {
     btn.classList.add("key-wrong");
@@ -862,15 +1038,22 @@ async function onGuessHmLetter(btn, letter) {
       stopHmTimer();
       clearHmHintBanner();
 
+      const elapsedSec = Math.max(1, Math.min(APP_CONFIG.hmTimeLimitSec, Math.round((Date.now() - hmQuestionStartMs) / 1000)));
+      const targetEn = hmCurrentCard.English;
+      const cardId = hmCurrentCard.Id;
       renderHmMaskedWord(true);
-      showFeedback("hmFeedbackBox", `Kalpler Bitti! Doğru Cevap: ${hmCurrentCard.English}`, false);
 
-      advanceQueueOnAnswer(hmState, hmCurrentCard.Id, false, 0);
+      const res = processLevelAnswer(hmState, cardId, false, 0, elapsedSec);
+      const msg = res.levelRestarted
+        ? `Kalpler Bitti! Doğru Cevap: ${targetEn}\n${res.statusMessage}`
+        : `Kalpler Bitti! Doğru Cevap: ${targetEn}`;
+      showFeedback("hmFeedbackBox", msg, false);
+
       syncHmHeader();
-      await supabaseRecordAnswerAndScore(hmCurrentCard.Id, "hangman", false, hmHintCount, 0);
+      await supabaseRecordAnswerAndScore(cardId, "hangman", false, hmHintCount, 0, elapsedSec, hmState.currentLevel);
       syncHmHeader();
 
-      setTimeout(() => loadNextHmCard(), 2000);
+      setTimeout(() => loadNextHmCard(), res.levelRestarted ? 2400 : 2000);
     }
   }
 }
@@ -880,16 +1063,22 @@ async function onHmTimeout() {
   hmLocked = true;
   clearHmHintBanner();
 
+  const targetEn = hmCurrentCard.English;
+  const cardId = hmCurrentCard.Id;
   renderHmMaskedWord(true);
-  showFeedback("hmFeedbackBox", `⏰ Süre Doldu (90 sn)! Doğru Cevap: ${hmCurrentCard.English}`, false);
+
+  const res = processLevelAnswer(hmState, cardId, false, 0, APP_CONFIG.hmTimeLimitSec);
+  const msg = res.levelRestarted
+    ? `⏰ Süre Doldu! Doğru Cevap: ${targetEn}\n${res.statusMessage}`
+    : `⏰ Süre Doldu (90 sn)! Doğru Cevap: ${targetEn}`;
+  showFeedback("hmFeedbackBox", msg, false);
   triggerShake("hmCardBox");
 
-  advanceQueueOnAnswer(hmState, hmCurrentCard.Id, false, 0);
   syncHmHeader();
-  await supabaseRecordAnswerAndScore(hmCurrentCard.Id, "hangman", false, hmHintCount, 0);
+  await supabaseRecordAnswerAndScore(cardId, "hangman", false, hmHintCount, 0, APP_CONFIG.hmTimeLimitSec, hmState.currentLevel);
   syncHmHeader();
 
-  setTimeout(() => loadNextHmCard(), 2000);
+  setTimeout(() => loadNextHmCard(), res.levelRestarted ? 2400 : 2000);
 }
 
 function showFeedback(boxId, message, isSuccess) {
@@ -900,7 +1089,7 @@ function showFeedback(boxId, message, isSuccess) {
   box.classList.remove("hidden");
 }
 
-// ==================== FAZ 4: LİDERLİK TABLOSU ====================
+// ==================== FAZ 4: LİDERLİK TABLOSU (ŞAMPİYON: EN KISA SÜREDE EN ÇOK DOĞRU) ====================
 
 async function showLeaderboardView() {
   showView("view-leaderboard");
@@ -912,16 +1101,42 @@ async function loadLeaderboardData() {
   const rankSummaryEl = document.getElementById("lblMyRankSummary");
   const warnEl = document.getElementById("lbWarningBanner");
 
-  listEl.innerHTML = `<div class="progress-caption" style="padding:18px;">⏳ Puan tablosu yükleniyor...</div>`;
+  listEl.innerHTML = `<div class="progress-caption" style="padding:18px;">⏳ Şampiyonluk tablosu yükleniyor...</div>`;
   warnEl.classList.add("hidden");
 
   let users = [];
+  const statsByUser = {};
+
   try {
-    const res = await fetch(`${APP_CONFIG.supabaseUrl}/rest/v1/users?select=id,nickname,correct_count,wrong_count,total_score&order=total_score.desc`, {
-      headers: supabaseHeaders(false)
-    });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    users = await res.json();
+    const [uRes, lRes] = await Promise.all([
+      fetch(`${APP_CONFIG.supabaseUrl}/rest/v1/users?select=id,nickname,correct_count,wrong_count,total_score&order=correct_count.desc`, {
+        headers: supabaseHeaders(false)
+      }),
+      fetch(`${APP_CONFIG.supabaseUrl}/rest/v1/answer_logs?select=user_id,game_mode,hint_count`, {
+        headers: supabaseHeaders(false)
+      })
+    ]);
+
+    if (!uRes.ok) throw new Error(`HTTP ${uRes.status}`);
+    users = await uRes.json();
+
+    if (lRes.ok) {
+      const logs = await lRes.json();
+      logs.forEach(log => {
+        if (!log.user_id) return;
+        const sec = (log.hint_count && log.hint_count >= 100) ? Math.floor(log.hint_count / 100) : 6;
+        let lvl = 1;
+        if (log.game_mode && log.game_mode.includes("_L")) {
+          const parsed = parseInt(log.game_mode.split("_L").pop(), 10);
+          if (!isNaN(parsed)) lvl = Math.max(1, Math.min(5, parsed));
+        }
+        if (!statsByUser[log.user_id]) {
+          statsByUser[log.user_id] = { elapsed: 0, maxLevel: 1 };
+        }
+        statsByUser[log.user_id].elapsed += sec;
+        statsByUser[log.user_id].maxLevel = Math.max(statsByUser[log.user_id].maxLevel, lvl);
+      });
+    }
   } catch (err) {
     console.warn("Liderlik tablosu çevrimdışı:", err);
     warnEl.textContent = "⚠️ İnternet bağlantısı yok: Şu an yalnızca cihazdaki puanınız gösteriliyor.";
@@ -937,7 +1152,6 @@ async function loadLeaderboardData() {
     }
   }
 
-  // Mevcut kullanıcı listede henüz yoksa ekle
   if (currentUser && !users.some(u => u.id === currentUser.id)) {
     users.push({
       id: currentUser.id,
@@ -946,13 +1160,39 @@ async function loadLeaderboardData() {
       wrong_count: currentUser.wrongCount || 0,
       total_score: currentUser.totalScore || 0
     });
-    users.sort((a, b) => (b.total_score || 0) - (a.total_score || 0));
   }
+
+  if (currentUser && !statsByUser[currentUser.id] && currentUser.elapsedSeconds) {
+    statsByUser[currentUser.id] = {
+      elapsed: currentUser.elapsedSeconds,
+      maxLevel: currentUser.reachedLevel || 1
+    };
+  }
+
+  // Şampiyon Sıralaması: En çok doğru soru çözen (DESC), eşitlikte en kısa sürede çözen (ASC)
+  const enriched = users.map(u => {
+    const st = statsByUser[u.id] || { elapsed: (u.correct_count || 0) * 8, maxLevel: 1 };
+    const effectiveElapsed = (u.correct_count || 0) > 0 ? (st.elapsed || (u.correct_count * 8)) : 999999999;
+    return {
+      ...u,
+      elapsedSeconds: st.elapsed || 0,
+      effectiveElapsed,
+      maxLevel: st.maxLevel || 1
+    };
+  });
+
+  enriched.sort((a, b) => {
+    const dc = (b.correct_count || 0) - (a.correct_count || 0);
+    if (dc !== 0) return dc;
+    const dt = a.effectiveElapsed - b.effectiveElapsed;
+    if (dt !== 0) return dt;
+    return (b.total_score || 0) - (a.total_score || 0);
+  });
 
   listEl.innerHTML = "";
   let myRank = 0;
 
-  users.forEach((u, idx) => {
+  enriched.forEach((u, idx) => {
     const rank = idx + 1;
     const isMe = currentUser && u.id === currentUser.id;
     if (isMe) myRank = rank;
@@ -962,12 +1202,15 @@ async function loadLeaderboardData() {
     row.className = `lb-row${isMe ? " lb-me" : ""}`;
 
     const nickDisplay = (u.nickname || "Öğrenci") + (isMe ? " (Sen)" : "");
+    const lvlTag = u.maxLevel >= 5 ? "🌟 Süper Level" : `Lv.${u.maxLevel}`;
+    const timeStr = u.elapsedSeconds > 0 ? `⏱️ ${formatDuration(u.elapsedSeconds)}` : "⏱️ --:--";
+
     row.innerHTML = `
       <div class="lb-left">
         <div class="lb-rank">${medal}</div>
         <div>
-          <div class="lb-nick">${escapeHtml(nickDisplay)}</div>
-          <div class="lb-stats">✅ ${u.correct_count || 0} Doğru  •  ❌ ${u.wrong_count || 0} Yanlış</div>
+          <div class="lb-nick">${escapeHtml(nickDisplay)} <span class="level-pill level-pill-purple" style="font-size:11px;padding:1px 7px;">${lvlTag}</span></div>
+          <div class="lb-stats">✅ ${u.correct_count || 0} Doğru  •  <strong style="color:#0284C7">${timeStr}</strong>  •  ❌ ${u.wrong_count || 0}</div>
         </div>
       </div>
       <div class="lb-score-badge">⭐ ${u.total_score || 0}</div>
@@ -976,8 +1219,8 @@ async function loadLeaderboardData() {
   });
 
   rankSummaryEl.textContent = myRank > 0
-    ? `Sıralamanız: ${myRank} / ${users.length}`
-    : `Toplam Oyuncu: ${users.length}`;
+    ? `Sıralamanız: ${myRank} / ${enriched.length}`
+    : `Toplam Oyuncu: ${enriched.length}`;
 }
 
 function escapeHtml(str) {

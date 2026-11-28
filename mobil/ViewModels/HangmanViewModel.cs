@@ -38,6 +38,7 @@ public partial class HangmanViewModel : ObservableObject
     private readonly HashSet<char> _guessedLetters = new();
     private CancellationTokenSource? _hintCts;
     private CancellationTokenSource? _timerCts;
+    private DateTime _questionStartTimeUtc;
     private bool _isTransitioning;
 
     public event Action? RequestCardShake;
@@ -47,6 +48,15 @@ public partial class HangmanViewModel : ObservableObject
 
     [ObservableProperty]
     private CardItem? _currentCard;
+
+    [ObservableProperty]
+    private int _currentLevel = 1;
+
+    [ObservableProperty]
+    private string _levelBadgeText = "LEVEL 1 (10 Soru)";
+
+    [ObservableProperty]
+    private string _levelRuleText = "1. Level'daki 10 sorunun tamamını doğru tamamla!";
 
     [ObservableProperty]
     private int _remainingSeconds = QuestionTimeLimitSeconds;
@@ -97,7 +107,7 @@ public partial class HangmanViewModel : ObservableObject
     private int _currentStreak;
 
     [ObservableProperty]
-    private string _progressText = "40 Kart";
+    private string _progressText = "Level 1 • 0/10";
 
     [ObservableProperty]
     private string _feedbackMessage = string.Empty;
@@ -110,6 +120,9 @@ public partial class HangmanViewModel : ObservableObject
 
     [ObservableProperty]
     private bool _isSessionCompleted;
+
+    [ObservableProperty]
+    private string _completedSummaryText = string.Empty;
 
     [ObservableProperty]
     private bool _isOfflineBannerVisible;
@@ -141,10 +154,22 @@ public partial class HangmanViewModel : ObservableObject
         TotalScore = profile.TotalScore;
         if (_state is not null)
         {
+            CurrentLevel = _state.CurrentLevel;
+            LevelBadgeText = GameEngineService.GetLevelTitle(_state.CurrentLevel);
+            LevelRuleText = GameEngineService.GetLevelRuleSubtitle(_state.CurrentLevel);
             SessionScore = _state.SessionScore;
             CurrentStreak = _state.CurrentStreak;
-            ProgressText = $"Çözülen: {_state.SolvedCardIds.Count}/40 • Kuyruk: {_state.Queue.Count}";
+            int totalInLvl = Math.Max(1, _state.LevelTotalQuestions);
+            int mins = _state.LevelElapsedSeconds / 60;
+            int secs = _state.LevelElapsedSeconds % 60;
+            ProgressText = $"Lv.{_state.CurrentLevel}/5 • Doğru: {_state.LevelCorrectProgress}/{totalInLvl} • ⏱️ {mins:D2}:{secs:D2}";
         }
+    }
+
+    private int GetQuestionElapsedSeconds()
+    {
+        int elapsed = (int)Math.Round((DateTime.UtcNow - _questionStartTimeUtc).TotalSeconds);
+        return Math.Clamp(elapsed, 1, QuestionTimeLimitSeconds);
     }
 
     private void UpdateHeartsDisplay()
@@ -200,7 +225,6 @@ public partial class HangmanViewModel : ObservableObject
             renderedWords.Add(string.Join(" ", chars));
         }
 
-        // Kelimeler arası boşluklar net görünsün
         MaskedWordDisplay = string.Join("    ", renderedWords);
     }
 
@@ -233,11 +257,17 @@ public partial class HangmanViewModel : ObservableObject
         UpdatePotentialPoints();
         BuildKeyboard();
 
-        if (_state is null || _state.Queue.Count == 0)
+        if (_state is null || _state.IsAllLevelsCompleted || _state.Queue.Count == 0)
         {
             IsSessionCompleted = true;
             CurrentCard = null;
             MaskedWordDisplay = string.Empty;
+            if (_state is not null)
+            {
+                int mins = _state.LevelElapsedSeconds / 60;
+                int secs = _state.LevelElapsedSeconds % 60;
+                CompletedSummaryText = $"5. Level (Süper Level) Tamamlandı!\n✅ Doğru: {_state.LevelCorrectProgress}/40  |  ⏱️ Süre: {mins:D2}:{secs:D2}";
+            }
             return;
         }
 
@@ -246,6 +276,7 @@ public partial class HangmanViewModel : ObservableObject
         CurrentCard = _allCards.FirstOrDefault(c => c.Id == nextCardId) ?? _allCards.First();
         UpdateMaskedWord(revealAll: false);
         SyncCounters();
+        _questionStartTimeUtc = DateTime.UtcNow;
         StartQuestionTimer();
     }
 
@@ -312,7 +343,6 @@ public partial class HangmanViewModel : ObservableObject
         }
         catch (TaskCanceledException)
         {
-            // Soru tamamlandığında veya sayfadan çıkıldığında iptal edilir
         }
     }
 
@@ -326,32 +356,31 @@ public partial class HangmanViewModel : ObservableObject
         _hintCts?.Cancel();
         IsHintBannerVisible = false;
 
+        string targetEnglish = CurrentCard.English;
         UpdateMaskedWord(revealAll: true);
-        FeedbackColor = "#DC2626";
-        FeedbackMessage = $"⏰ Süre Doldu (90 sn)! Doğru Cevap: {CurrentCard.English}";
-        HasFeedback = true;
-
         RequestCardShake?.Invoke();
 
-        var syncRes = await _gameEngineService.ProcessAnswerAsync(
+        var res = await _gameEngineService.ProcessAnswerAsync(
             _state,
             CurrentCard.Id,
             isCorrect: false,
             hintCount: HintCount,
-            pointsEarned: 0);
+            pointsEarned: 0,
+            questionElapsedSeconds: QuestionTimeLimitSeconds);
 
-        UpdateOfflineBanner(syncRes);
+        FeedbackColor = "#DC2626";
+        FeedbackMessage = res.LevelRestarted
+            ? $"⏰ Süre Doldu! Doğru Cevap: {targetEnglish}\n{res.LevelStatusMessage}"
+            : $"⏰ Süre Doldu (90 sn)! Doğru Cevap: {targetEnglish}";
+        HasFeedback = true;
+
+        UpdateOfflineBanner((res.SyncedOnline, res.WarningMessage));
         SyncCounters();
 
-        await Task.Delay(2000);
+        await Task.Delay(res.LevelRestarted ? 2400 : 2000);
         LoadNextCardFromQueue();
     }
 
-    /// <summary>
-    /// Yardım / Cevabı Gör butonu:
-    /// Öğrenci sınırsız kez basabilir. Her basışta hintCount 1 artar, kazanılabilecek puan Math.Max(1, 10 - hintCount) olarak güncellenir.
-    /// Doğru İngilizce cevap klavyeyi kilitlemeyen bilgi bandında 4 saniye görünür ve otomatik kaybolur.
-    /// </summary>
     [RelayCommand]
     private async Task ShowHintAsync()
     {
@@ -378,7 +407,6 @@ public partial class HangmanViewModel : ObservableObject
         }
         catch (TaskCanceledException)
         {
-            // Yeni ipucu basıldığında veya yeni soruya geçildiğinde iptal edilir
         }
     }
 
@@ -397,7 +425,6 @@ public partial class HangmanViewModel : ObservableObject
 
         if (containsLetter)
         {
-            // Seçilen doğru harf yeşil
             btn.BackgroundColor = "#22C55E";
             btn.BorderColor = "#15803D";
             btn.TextColor = "#FFFFFF";
@@ -411,30 +438,33 @@ public partial class HangmanViewModel : ObservableObject
                 _hintCts?.Cancel();
                 IsHintBannerVisible = false;
 
+                int elapsedSec = GetQuestionElapsedSeconds();
                 int earnedPoints = Math.Max(1, 10 - HintCount);
-                FeedbackColor = "#15803D";
-                FeedbackMessage = $"Harika! Doğru Tamamladın (+{earnedPoints} Puan) 🎉";
-                HasFeedback = true;
-
                 try { Vibration.Default.Vibrate(TimeSpan.FromMilliseconds(80)); } catch { }
 
-                var syncRes = await _gameEngineService.ProcessAnswerAsync(
+                var res = await _gameEngineService.ProcessAnswerAsync(
                     _state,
                     CurrentCard.Id,
                     isCorrect: true,
                     hintCount: HintCount,
-                    pointsEarned: earnedPoints);
+                    pointsEarned: earnedPoints,
+                    questionElapsedSeconds: elapsedSec);
 
-                UpdateOfflineBanner(syncRes);
+                FeedbackColor = "#15803D";
+                FeedbackMessage = res.LevelAdvanced || res.GameCompleted
+                    ? res.LevelStatusMessage
+                    : $"Harika! Doğru Tamamladın (+{earnedPoints} Puan • {elapsedSec} sn) 🎉";
+                HasFeedback = true;
+
+                UpdateOfflineBanner((res.SyncedOnline, res.WarningMessage));
                 SyncCounters();
 
-                await Task.Delay(1100);
+                await Task.Delay((res.LevelAdvanced || res.GameCompleted) ? 2200 : 1100);
                 LoadNextCardFromQueue();
             }
         }
         else
         {
-            // Seçilen yanlış harf soluk gri ve pasif
             btn.BackgroundColor = "#E2E8F0";
             btn.BorderColor = "#CBD5E1";
             btn.TextColor = "#94A3B8";
@@ -445,28 +475,33 @@ public partial class HangmanViewModel : ObservableObject
 
             if (LivesRemaining <= 0)
             {
-                // 6 hak doldu: soru yanlış sayılır ve doğru cevap 2 saniye gösterilir
                 _isTransitioning = true;
                 StopQuestionTimer();
                 _hintCts?.Cancel();
                 IsHintBannerVisible = false;
 
+                int elapsedSec = GetQuestionElapsedSeconds();
+                string targetEnglish = CurrentCard.English;
                 UpdateMaskedWord(revealAll: true);
-                FeedbackColor = "#DC2626";
-                FeedbackMessage = $"Kalpler Bitti! Doğru Cevap: {CurrentCard.English}";
-                HasFeedback = true;
 
-                var syncRes = await _gameEngineService.ProcessAnswerAsync(
+                var res = await _gameEngineService.ProcessAnswerAsync(
                     _state,
                     CurrentCard.Id,
                     isCorrect: false,
                     hintCount: HintCount,
-                    pointsEarned: 0);
+                    pointsEarned: 0,
+                    questionElapsedSeconds: elapsedSec);
 
-                UpdateOfflineBanner(syncRes);
+                FeedbackColor = "#DC2626";
+                FeedbackMessage = res.LevelRestarted
+                    ? $"Kalpler Bitti! Doğru Cevap: {targetEnglish}\n{res.LevelStatusMessage}"
+                    : $"Kalpler Bitti! Doğru Cevap: {targetEnglish}";
+                HasFeedback = true;
+
+                UpdateOfflineBanner((res.SyncedOnline, res.WarningMessage));
                 SyncCounters();
 
-                await Task.Delay(2000);
+                await Task.Delay(res.LevelRestarted ? 2400 : 2000);
                 LoadNextCardFromQueue();
             }
         }
@@ -491,9 +526,9 @@ public partial class HangmanViewModel : ObservableObject
         if (Shell.Current is null) return;
 
         bool confirm = await Shell.Current.DisplayAlert(
-            "Yeni Oyun",
-            "Harf tahmin oyunu ilerlemeniz sıfırlanacak ve 40 kart yeniden karıştırılacak (Toplam puanınız korunur). Devam edilsin mi?",
-            "Evet, Yeni Oyun",
+            "Yeni Oyun (Level 1'den Başla)",
+            "Harf tahmin oyunu ilerlemeniz Level 1'den yeniden başlayacak (Toplam puanınız korunur). Devam edilsin mi?",
+            "Evet, Level 1'den Başla",
             "İptal");
 
         if (!confirm) return;

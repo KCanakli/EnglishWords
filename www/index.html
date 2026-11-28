@@ -134,20 +134,24 @@
           <button id="btnMcNewGame" class="btn-mini btn-green-soft">🔄 Yeni Oyun</button>
         </div>
 
-        <!-- Süre Çubuğu ve İlerleme -->
+        <!-- Süre Çubuğu ve Level İlerleme -->
         <div class="progress-block">
+          <div class="level-bar-row">
+            <span id="mcLevelBadge" class="level-pill level-pill-blue">LEVEL 1 (10 Soru)</span>
+            <span id="mcProgressText" class="progress-caption">Lv.1/5 • Doğru: 0/10 • ⏱️ 00:00</span>
+          </div>
+          <div id="mcLevelRuleText" class="level-rule-caption">1. Level'daki 10 sorunun tamamını doğru tamamla!</div>
           <div class="timer-track">
             <div id="mcTimerFill" class="timer-fill fill-blue" style="width: 100%;"></div>
           </div>
-          <div id="mcProgressText" class="progress-caption">Çözülen: 0/40 • Kuyruk: 40</div>
         </div>
 
         <!-- Oturum Tamamlandı Kutusu -->
         <div id="mcCompletedBox" class="completed-card hidden">
           <div class="completed-emoji">🏆</div>
-          <h2>Tebrikler!</h2>
-          <p>40 kartın tamamını Çoktan Seçmeli modda başarıyla tamamladın!</p>
-          <button id="btnMcRestartDone" class="btn-3d btn-green">🔄 Yeni Oyun Başlat</button>
+          <h2>Şampiyonluk Turu Bitti!</h2>
+          <p id="mcCompletedSummary">5. Level (Süper Level) başarıyla tamamlandı!</p>
+          <button id="btnMcRestartDone" class="btn-3d btn-green">🔄 Level 1'den Yeni Oyun Başlat</button>
         </div>
 
         <!-- Soru Kartı -->
@@ -184,23 +188,27 @@
           <button id="btnHmNewGame" class="btn-mini btn-purple-soft">🔄 Yeni Oyun</button>
         </div>
 
-        <!-- 90 Sn Süre Çubuğu + 6 Kalp + İlerleme -->
+        <!-- 90 Sn Süre Çubuğu + Level Bilgisi + 6 Kalp + İlerleme -->
         <div class="progress-block">
+          <div class="level-bar-row">
+            <span id="hmLevelBadge" class="level-pill level-pill-purple">LEVEL 1 (10 Soru)</span>
+            <span id="hmLevelRuleText" class="level-rule-caption">1. Level'daki 10 sorunun tamamını doğru tamamla!</span>
+          </div>
           <div class="timer-track">
             <div id="hmTimerFill" class="timer-fill fill-purple" style="width: 100%;"></div>
           </div>
           <div class="hearts-progress-row">
             <div id="hmHeartsRow" class="hearts-row">❤️❤️❤️❤️❤️❤️</div>
-            <div id="hmProgressText" class="progress-caption">Çözülen: 0/40 • Kuyruk: 40</div>
+            <div id="hmProgressText" class="progress-caption">Lv.1/5 • Doğru: 0/10 • ⏱️ 00:00</div>
           </div>
         </div>
 
         <!-- Oturum Tamamlandı Kutusu -->
         <div id="hmCompletedBox" class="completed-card hidden">
           <div class="completed-emoji">🏆</div>
-          <h2>Harika İş!</h2>
-          <p>Tüm kartların harf tahminini başarıyla tamamladın!</p>
-          <button id="btnHmRestartDone" class="btn-3d btn-purple">🔄 Yeni Oyun Başlat</button>
+          <h2>Şampiyonluk Turu Bitti!</h2>
+          <p id="hmCompletedSummary">5. Level (Süper Level) başarıyla tamamlandı!</p>
+          <button id="btnHmRestartDone" class="btn-3d btn-purple">🔄 Level 1'den Yeni Oyun Başlat</button>
         </div>
 
         <!-- Soru Alanı -->
@@ -248,7 +256,7 @@
 
         <div class="rank-banner">
           <div id="lblMyRankSummary" class="rank-summary-main">Sıralamanız: - / -</div>
-          <div class="rank-summary-sub">Gizlilik için yalnızca oyuncu rumuzları (nickname) gösterilir</div>
+          <div class="rank-summary-sub">🏆 Şampiyon: En Kısa Sürede En Çok Doğru Soru Çözen!</div>
         </div>
 
         <div id="lbWarningBanner" class="offline-banner hidden"></div>

@@ -47,12 +47,19 @@
                 Stroke="#EAB308"
                 StrokeThickness="2"
                 StrokeShape="RoundRectangle 18"
-                Padding="16,12">
-            <Label Text="{Binding UserRankText}"
-                   FontSize="20"
-                   FontAttributes="Bold"
-                   TextColor="#422006"
-                   HorizontalTextAlignment="Center" />
+                Padding="14,10">
+            <VerticalStackLayout Spacing="2">
+                <Label Text="{Binding UserRankText}"
+                       FontSize="20"
+                       FontAttributes="Bold"
+                       TextColor="#422006"
+                       HorizontalTextAlignment="Center" />
+                <Label Text="🏆 Şampiyon: En Kısa Sürede En Çok Doğru Soru Çözen!"
+                       FontSize="12"
+                       FontAttributes="Bold"
+                       TextColor="#713F12"
+                       HorizontalTextAlignment="Center" />
+            </VerticalStackLayout>
         </Border>
 
         <!-- Çevrimdışı Bilgi Notu -->
@@ -93,17 +100,26 @@
                                    VerticalOptions="Center" />
 
                             <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
-                                <Label Text="{Binding Nickname}"
-                                       FontSize="18"
-                                       FontAttributes="Bold"
-                                       TextColor="#0F172A" />
-                                <HorizontalStackLayout Spacing="10">
+                                <HorizontalStackLayout Spacing="6" VerticalOptions="Center">
+                                    <Label Text="{Binding Nickname}"
+                                           FontSize="17"
+                                           FontAttributes="Bold"
+                                           TextColor="#0F172A" />
+                                    <Border BackgroundColor="#F3E8FF" Stroke="#C084FC" StrokeThickness="1" StrokeShape="RoundRectangle 8" Padding="6,1" VerticalOptions="Center">
+                                        <Label Text="{Binding LevelBadgeDisplay}" FontSize="11" FontAttributes="Bold" TextColor="#6B21A8" />
+                                    </Border>
+                                </HorizontalStackLayout>
+                                <HorizontalStackLayout Spacing="8">
                                     <Label Text="{Binding CorrectCount, StringFormat='✅ {0} Doğru'}"
                                            FontSize="13"
                                            FontAttributes="Bold"
                                            TextColor="#16A34A" />
-                                    <Label Text="{Binding WrongCount, StringFormat='❌ {0} Yanlış'}"
+                                    <Label Text="{Binding TimeDisplay}"
                                            FontSize="13"
+                                           FontAttributes="Bold"
+                                           TextColor="#0284C7" />
+                                    <Label Text="{Binding WrongCount, StringFormat='❌ {0}'}"
+                                           FontSize="12"
                                            FontAttributes="Bold"
                                            TextColor="#DC2626" />
                                 </HorizontalStackLayout>

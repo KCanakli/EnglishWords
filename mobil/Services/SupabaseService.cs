@@ -14,6 +14,8 @@ public class SupabaseService
     private const string PrefCorrectCount = "CorrectCount";
     private const string PrefWrongCount = "WrongCount";
     private const string PrefTotalScore = "TotalScore";
+    private const string PrefElapsedSeconds = "ElapsedSeconds";
+    private const string PrefReachedLevel = "ReachedLevel";
 
     private Supabase.Client? _client;
     private bool _isInitialized;
@@ -23,6 +25,9 @@ public class SupabaseService
 
     public string CurrentUserId =>
         Preferences.Default.Get(PrefUserId, string.Empty);
+
+    public int GetLocalElapsedSeconds() => Preferences.Default.Get(PrefElapsedSeconds, 0);
+    public int GetLocalReachedLevel() => Preferences.Default.Get(PrefReachedLevel, 1);
 
     public UserProfile GetLocalUserProfile()
     {
@@ -99,7 +104,6 @@ public class SupabaseService
         profile.Gender = gender.Trim();
         profile.Nickname = nickname.Trim();
 
-        // Önce yerel cihaz hafızasına kaydet
         SaveLocalUserProfile(profile);
 
         var client = await GetClientAsync();
@@ -139,12 +143,19 @@ public class SupabaseService
         }
     }
 
+    /// <summary>
+    /// Her cevabı ve soru çözüm süresini kaydeder.
+    /// AnswerLog.PointsEarned içine kazanılan puanı, HintCount içine ise (ipucu + süre kodlaması: elapsedSeconds * 100 + hintCount) kaydeder;
+    /// böylece Supabase şema değişikliğine gerek kalmadan tüm oyuncuların toplam çözüm süresi (saniye) ortak Liderlik Tablosunda hesaplanır.
+    /// </summary>
     public async Task<(bool SyncedOnline, string? WarningMessage)> LogAnswerAndUpdateScoreAsync(
         int cardId,
         string gameMode,
         bool isCorrect,
         int hintCount,
-        int pointsEarned)
+        int pointsEarned,
+        int elapsedSeconds = 5,
+        int currentLevel = 1)
     {
         var profile = GetLocalUserProfile();
         if (string.IsNullOrWhiteSpace(profile.Id))
@@ -160,23 +171,32 @@ public class SupabaseService
             profile.WrongCount += 1;
         profile.TotalScore += earned;
 
+        int totalElapsed = Preferences.Default.Get(PrefElapsedSeconds, 0) + Math.Max(1, elapsedSeconds);
+        Preferences.Default.Set(PrefElapsedSeconds, totalElapsed);
+
+        int prevMaxLevel = Preferences.Default.Get(PrefReachedLevel, 1);
+        if (currentLevel > prevMaxLevel)
+            Preferences.Default.Set(PrefReachedLevel, currentLevel);
+
         SaveLocalUserProfile(profile);
 
         var client = await GetClientAsync();
         if (client is null)
         {
-            return (false, "Çevrimdışı mod: Puanınız cihaza kaydedildi.");
+            return (false, "Çevrimdışı mod: Puanınız ve süreniz cihaza kaydedildi.");
         }
 
         try
         {
+            int encodedHintAndDuration = (Math.Clamp(elapsedSeconds, 1, 300) * 100) + Math.Clamp(hintCount, 0, 99);
+
             var log = new AnswerLog
             {
                 UserId = profile.Id,
                 CardId = cardId,
-                GameMode = gameMode,
+                GameMode = $"{gameMode}_L{currentLevel}",
                 IsCorrect = isCorrect,
-                HintCount = hintCount,
+                HintCount = encodedHintAndDuration,
                 PointsEarned = earned,
                 CreatedAt = DateTime.UtcNow
             };
@@ -195,16 +215,23 @@ public class SupabaseService
         }
         catch
         {
-            return (false, "Sunucu bağlantısı kesildi, yerel puanınız korundu.");
+            return (false, "Sunucu bağlantısı kesildi, yerel puanınız ve süreniz korundu.");
         }
     }
 
+    /// <summary>
+    /// Şampiyon Sıralaması:
+    /// En çok doğru soru çözen (CorrectCount DESC) ve en kısa sürede tamamlayan (ElapsedSeconds ASC) Şampiyon olur!
+    /// </summary>
     public async Task<(List<LeaderboardEntry> Entries, int UserRank, int TotalUsers, bool IsOffline)> GetLeaderboardAsync()
     {
         var localUser = GetLocalUserProfile();
+        int localElapsed = GetLocalElapsedSeconds();
+        int localLevel = GetLocalReachedLevel();
         var client = await GetClientAsync();
 
         List<UserProfile> users = new();
+        Dictionary<string, (int TotalElapsed, int MaxLevel)> statsByUser = new();
         bool isOffline = false;
 
         if (client is not null)
@@ -212,9 +239,31 @@ public class SupabaseService
             try
             {
                 var response = await client.From<UserProfile>()
-                    .Order(u => u.TotalScore, Constants.Ordering.Descending)
+                    .Order(u => u.CorrectCount, Constants.Ordering.Descending)
                     .Get();
                 users = response.Models;
+
+                var logsRes = await client.From<AnswerLog>().Get();
+                foreach (var log in logsRes.Models)
+                {
+                    if (string.IsNullOrWhiteSpace(log.UserId)) continue;
+                    int sec = log.HintCount >= 100 ? (log.HintCount / 100) : 6;
+                    int lvl = 1;
+                    int lIdx = log.GameMode.LastIndexOf("_L", StringComparison.OrdinalIgnoreCase);
+                    if (lIdx >= 0 && int.TryParse(log.GameMode[(lIdx + 2)..], out int parsedLvl))
+                    {
+                        lvl = Math.Clamp(parsedLvl, 1, 5);
+                    }
+
+                    if (statsByUser.TryGetValue(log.UserId, out var cur))
+                    {
+                        statsByUser[log.UserId] = (cur.TotalElapsed + sec, Math.Max(cur.MaxLevel, lvl));
+                    }
+                    else
+                    {
+                        statsByUser[log.UserId] = (sec, lvl);
+                    }
+                }
             }
             catch
             {
@@ -226,7 +275,6 @@ public class SupabaseService
             isOffline = true;
         }
 
-        // Yerel kullanıcı listede yoksa veya çevrimdışıysa listeye dahil et
         if (!string.IsNullOrWhiteSpace(localUser.Id))
         {
             var existing = users.FirstOrDefault(u => u.Id == localUser.Id);
@@ -234,19 +282,35 @@ public class SupabaseService
             {
                 users.Add(localUser);
             }
-            else if (localUser.TotalScore > existing.TotalScore)
+            else if (localUser.CorrectCount > existing.CorrectCount || localUser.TotalScore > existing.TotalScore)
             {
                 existing.TotalScore = localUser.TotalScore;
                 existing.CorrectCount = localUser.CorrectCount;
                 existing.WrongCount = localUser.WrongCount;
                 existing.Nickname = localUser.Nickname;
             }
+
+            if (!statsByUser.ContainsKey(localUser.Id) && localElapsed > 0)
+            {
+                statsByUser[localUser.Id] = (localElapsed, localLevel);
+            }
         }
 
+        // Şampiyonluk Sıralaması:
+        // 1) En çok doğru soru çözen (CorrectCount DESC)
+        // 2) En kısa sürede çözen (ElapsedSeconds ASC; 0 ise sona)
+        // 3) Toplam Puan (TotalScore DESC)
         var sorted = users
-            .OrderByDescending(u => u.TotalScore)
-            .ThenByDescending(u => u.CorrectCount)
-            .ThenBy(u => u.Nickname)
+            .Select(u =>
+            {
+                statsByUser.TryGetValue(u.Id, out var st);
+                int elapsed = st.TotalElapsed > 0 ? st.TotalElapsed : (u.CorrectCount * 8);
+                int maxLvl = st.MaxLevel > 0 ? st.MaxLevel : 1;
+                return new { User = u, Elapsed = u.CorrectCount > 0 ? elapsed : int.MaxValue, MaxLvl = maxLvl };
+            })
+            .OrderByDescending(x => x.User.CorrectCount)
+            .ThenBy(x => x.Elapsed)
+            .ThenByDescending(x => x.User.TotalScore)
             .ToList();
 
         var entries = new List<LeaderboardEntry>(sorted.Count);
@@ -254,7 +318,8 @@ public class SupabaseService
 
         for (int i = 0; i < sorted.Count; i++)
         {
-            var u = sorted[i];
+            var item = sorted[i];
+            var u = item.User;
             int rank = i + 1;
             bool isCurrent = !string.IsNullOrWhiteSpace(localUser.Id) && u.Id == localUser.Id;
             if (isCurrent)
@@ -268,6 +333,8 @@ public class SupabaseService
                 CorrectCount = u.CorrectCount,
                 WrongCount = u.WrongCount,
                 TotalScore = u.TotalScore,
+                ElapsedSeconds = item.Elapsed == int.MaxValue ? 0 : item.Elapsed,
+                ReachedLevel = item.MaxLvl,
                 IsCurrentUser = isCurrent
             });
         }

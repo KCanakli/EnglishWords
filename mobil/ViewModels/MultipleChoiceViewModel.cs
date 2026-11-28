@@ -34,6 +34,7 @@ public partial class MultipleChoiceViewModel : ObservableObject
     private GameState? _state;
     private IReadOnlyList<CardItem> _allCards = Array.Empty<CardItem>();
     private CancellationTokenSource? _timerCts;
+    private DateTime _questionStartTimeUtc;
 
     public event Action? RequestCardShake;
 
@@ -41,6 +42,15 @@ public partial class MultipleChoiceViewModel : ObservableObject
 
     [ObservableProperty]
     private CardItem? _currentCard;
+
+    [ObservableProperty]
+    private int _currentLevel = 1;
+
+    [ObservableProperty]
+    private string _levelBadgeText = "LEVEL 1 (10 Soru)";
+
+    [ObservableProperty]
+    private string _levelRuleText = "1. Level'daki 10 sorunun tamamını doğru tamamla!";
 
     [ObservableProperty]
     private int _remainingSeconds = QuestionTimeLimitSeconds;
@@ -70,7 +80,7 @@ public partial class MultipleChoiceViewModel : ObservableObject
     private int _currentStreak;
 
     [ObservableProperty]
-    private string _progressText = "40 Kart";
+    private string _progressText = "Level 1 • 0/10";
 
     [ObservableProperty]
     private string _feedbackMessage = string.Empty;
@@ -86,6 +96,9 @@ public partial class MultipleChoiceViewModel : ObservableObject
 
     [ObservableProperty]
     private bool _isSessionCompleted;
+
+    [ObservableProperty]
+    private string _completedSummaryText = string.Empty;
 
     [ObservableProperty]
     private bool _isOfflineBannerVisible;
@@ -117,9 +130,15 @@ public partial class MultipleChoiceViewModel : ObservableObject
         TotalScore = profile.TotalScore;
         if (_state is not null)
         {
+            CurrentLevel = _state.CurrentLevel;
+            LevelBadgeText = GameEngineService.GetLevelTitle(_state.CurrentLevel);
+            LevelRuleText = GameEngineService.GetLevelRuleSubtitle(_state.CurrentLevel);
             SessionScore = _state.SessionScore;
             CurrentStreak = _state.CurrentStreak;
-            ProgressText = $"Çözülen: {_state.SolvedCardIds.Count}/40 • Kuyruk: {_state.Queue.Count}";
+            int totalInLvl = Math.Max(1, _state.LevelTotalQuestions);
+            int mins = _state.LevelElapsedSeconds / 60;
+            int secs = _state.LevelElapsedSeconds % 60;
+            ProgressText = $"Level {_state.CurrentLevel}/5 • Doğru: {_state.LevelCorrectProgress}/{totalInLvl} • Kalan: {_state.Queue.Count} • ⏱️ {mins:D2}:{secs:D2}";
         }
     }
 
@@ -130,11 +149,17 @@ public partial class MultipleChoiceViewModel : ObservableObject
         FeedbackMessage = string.Empty;
         IsOptionsEnabled = true;
 
-        if (_state is null || _state.Queue.Count == 0)
+        if (_state is null || _state.IsAllLevelsCompleted || _state.Queue.Count == 0)
         {
             IsSessionCompleted = true;
             CurrentCard = null;
             Options.Clear();
+            if (_state is not null)
+            {
+                int mins = _state.LevelElapsedSeconds / 60;
+                int secs = _state.LevelElapsedSeconds % 60;
+                CompletedSummaryText = $"5. Level (Süper Level) Tamamlandı!\n✅ Doğru: {_state.LevelCorrectProgress}/40  |  ⏱️ Süre: {mins:D2}:{secs:D2}";
+            }
             return;
         }
 
@@ -171,6 +196,7 @@ public partial class MultipleChoiceViewModel : ObservableObject
         }
 
         SyncCounters();
+        _questionStartTimeUtc = DateTime.UtcNow;
         StartQuestionTimer();
     }
 
@@ -178,6 +204,12 @@ public partial class MultipleChoiceViewModel : ObservableObject
     {
         _timerCts?.Cancel();
         _timerCts = null;
+    }
+
+    private int GetQuestionElapsedSeconds()
+    {
+        int elapsed = (int)Math.Round((DateTime.UtcNow - _questionStartTimeUtc).TotalSeconds);
+        return Math.Clamp(elapsed, 1, QuestionTimeLimitSeconds);
     }
 
     private void UpdateTimerVisuals(int secondsLeft)
@@ -237,7 +269,6 @@ public partial class MultipleChoiceViewModel : ObservableObject
         }
         catch (TaskCanceledException)
         {
-            // Soru cevaplandığında veya sayfadan çıkıldığında iptal edilir
         }
     }
 
@@ -257,22 +288,25 @@ public partial class MultipleChoiceViewModel : ObservableObject
             correctOpt.TextColor = "#FFFFFF";
         }
 
-        FeedbackColor = "#DC2626";
-        FeedbackMessage = $"⏰ Süre Doldu (30 sn)! Doğrusu: {CurrentCard.Turkish}";
-        HasFeedback = true;
-
         RequestCardShake?.Invoke();
 
-        var syncRes = await _gameEngineService.ProcessAnswerAsync(
+        var res = await _gameEngineService.ProcessAnswerAsync(
             _state,
             CurrentCard.Id,
             isCorrect: false,
             hintCount: 0,
-            pointsEarned: 0);
+            pointsEarned: 0,
+            questionElapsedSeconds: QuestionTimeLimitSeconds);
 
-        if (!syncRes.SyncedOnline && !string.IsNullOrWhiteSpace(syncRes.WarningMessage))
+        FeedbackColor = "#DC2626";
+        FeedbackMessage = res.LevelRestarted
+            ? $"⏰ Süre Doldu! Doğrusu: {CurrentCard.Turkish}\n{res.LevelStatusMessage}"
+            : $"⏰ Süre Doldu (30 sn)! Doğrusu: {CurrentCard.Turkish}";
+        HasFeedback = true;
+
+        if (!res.SyncedOnline && !string.IsNullOrWhiteSpace(res.WarningMessage))
         {
-            OfflineBannerText = syncRes.WarningMessage;
+            OfflineBannerText = res.WarningMessage;
             IsOfflineBannerVisible = true;
         }
         else
@@ -282,7 +316,7 @@ public partial class MultipleChoiceViewModel : ObservableObject
 
         SyncCounters();
 
-        await Task.Delay(1700);
+        await Task.Delay(res.LevelRestarted ? 2300 : 1700);
         LoadNextCardFromQueue();
     }
 
@@ -309,7 +343,6 @@ public partial class MultipleChoiceViewModel : ObservableObject
         }
         catch
         {
-            // TTS desteklenmeyen cihazda sessizce devam et
         }
     }
 
@@ -321,18 +354,15 @@ public partial class MultipleChoiceViewModel : ObservableObject
 
         IsOptionsEnabled = false;
         StopQuestionTimer();
+        int elapsedSec = GetQuestionElapsedSeconds();
         bool isCorrect = selected.IsCorrect;
+        string currentTurkish = CurrentCard.Turkish;
 
         if (isCorrect)
         {
             selected.BackgroundColor = "#22C55E";
             selected.BorderColor = "#15803D";
             selected.TextColor = "#FFFFFF";
-
-            FeedbackColor = "#15803D";
-            FeedbackMessage = "Harika! Doğru Cevap (+10 Puan) 🎉";
-            HasFeedback = true;
-
             try { Vibration.Default.Vibrate(TimeSpan.FromMilliseconds(75)); } catch { }
         }
         else
@@ -349,23 +379,36 @@ public partial class MultipleChoiceViewModel : ObservableObject
                 correctOpt.TextColor = "#FFFFFF";
             }
 
-            FeedbackColor = "#DC2626";
-            FeedbackMessage = $"Yanlış! Doğrusu: {CurrentCard.Turkish}";
-            HasFeedback = true;
-
             RequestCardShake?.Invoke();
         }
 
-        var syncRes = await _gameEngineService.ProcessAnswerAsync(
+        var res = await _gameEngineService.ProcessAnswerAsync(
             _state,
             CurrentCard.Id,
             isCorrect,
             hintCount: 0,
-            pointsEarned: isCorrect ? 10 : 0);
+            pointsEarned: isCorrect ? 10 : 0,
+            questionElapsedSeconds: elapsedSec);
 
-        if (!syncRes.SyncedOnline && !string.IsNullOrWhiteSpace(syncRes.WarningMessage))
+        if (isCorrect)
         {
-            OfflineBannerText = syncRes.WarningMessage;
+            FeedbackColor = "#15803D";
+            FeedbackMessage = res.LevelAdvanced || res.GameCompleted
+                ? res.LevelStatusMessage
+                : $"Harika! Doğru Cevap (+10 Puan • {elapsedSec} sn) 🎉";
+        }
+        else
+        {
+            FeedbackColor = "#DC2626";
+            FeedbackMessage = res.LevelRestarted
+                ? $"Yanlış! Doğrusu: {currentTurkish}\n{res.LevelStatusMessage}"
+                : $"Yanlış! Doğrusu: {currentTurkish}";
+        }
+        HasFeedback = true;
+
+        if (!res.SyncedOnline && !string.IsNullOrWhiteSpace(res.WarningMessage))
+        {
+            OfflineBannerText = res.WarningMessage;
             IsOfflineBannerVisible = true;
         }
         else
@@ -375,7 +418,8 @@ public partial class MultipleChoiceViewModel : ObservableObject
 
         SyncCounters();
 
-        await Task.Delay(isCorrect ? 900 : 1500);
+        int delayMs = (res.LevelAdvanced || res.LevelRestarted) ? 2200 : (isCorrect ? 900 : 1500);
+        await Task.Delay(delayMs);
         LoadNextCardFromQueue();
     }
 
@@ -385,9 +429,9 @@ public partial class MultipleChoiceViewModel : ObservableObject
         if (Shell.Current is null) return;
 
         bool confirm = await Shell.Current.DisplayAlert(
-            "Yeni Oyun",
-            "Çoktan seçmeli oyun ilerlemeniz sıfırlanacak ve 40 kart yeniden karıştırılacak (Toplam puanınız korunur). Devam edilsin mi?",
-            "Evet, Yeni Oyun",
+            "Yeni Oyun (Level 1'den Başla)",
+            "Çoktan seçmeli oyun ilerlemeniz Level 1'den yeniden başlayacak (Toplam puanınız korunur). Devam edilsin mi?",
+            "Evet, Level 1'den Başla",
             "İptal");
 
         if (!confirm) return;

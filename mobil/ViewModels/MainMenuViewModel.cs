@@ -28,10 +28,10 @@ public partial class MainMenuViewModel : ObservableObject
     private int _wrongCount;
 
     [ObservableProperty]
-    private string _multipleChoiceStatusText = "40 Kart • Hemen Başla";
+    private string _multipleChoiceStatusText = "Level 1/5 • 10 Soru";
 
     [ObservableProperty]
-    private string _hangmanStatusText = "40 Kart • Hemen Başla";
+    private string _hangmanStatusText = "Level 1/5 • 10 Soru";
 
     public MainMenuViewModel(SupabaseService supabaseService, GameEngineService gameEngineService)
     {
@@ -50,14 +50,14 @@ public partial class MainMenuViewModel : ObservableObject
         WrongCount = profile.WrongCount;
 
         var mcState = await _gameEngineService.LoadOrCreateSessionAsync(GameEngineService.ModeMultipleChoice);
-        MultipleChoiceStatusText = mcState.SolvedCardIds.Count > 0
-            ? $"Kaldığın Yerden Devam Et ({mcState.SolvedCardIds.Count}/40 Çözüldü • 🔥 {mcState.CurrentStreak} Seri)"
-            : "40 Kart • Yeni Oturuma Başla";
+        MultipleChoiceStatusText = mcState.IsAllLevelsCompleted
+            ? $"🏆 5 Level Tamamlandı! ({mcState.LevelCorrectProgress}/40 Doğru)"
+            : $"Aktif: {GameEngineService.GetLevelTitle(mcState.CurrentLevel)} • İlerleme: {mcState.LevelCorrectProgress}/{mcState.LevelTotalQuestions}";
 
         var hmState = await _gameEngineService.LoadOrCreateSessionAsync(GameEngineService.ModeHangman);
-        HangmanStatusText = hmState.SolvedCardIds.Count > 0
-            ? $"Kaldığın Yerden Devam Et ({hmState.SolvedCardIds.Count}/40 Çözüldü • 🔥 {hmState.CurrentStreak} Seri)"
-            : "40 Kart • Yeni Oturuma Başla";
+        HangmanStatusText = hmState.IsAllLevelsCompleted
+            ? $"🏆 5 Level Tamamlandı! ({hmState.LevelCorrectProgress}/40 Doğru)"
+            : $"Aktif: {GameEngineService.GetLevelTitle(hmState.CurrentLevel)} • İlerleme: {hmState.LevelCorrectProgress}/{hmState.LevelTotalQuestions}";
     }
 
     [RelayCommand]
@@ -81,15 +81,15 @@ public partial class MainMenuViewModel : ObservableObject
 
         bool confirm = await Shell.Current.DisplayAlert(
             "Yeni Oyun Başlat",
-            "Mevcut oyun ilerlemeniz sıfırlanacak ve 40 kart yeniden karıştırılacak (Toplam puanınız silinmez). Onaylıyor musunuz?",
-            "Evet, Sıfırla",
+            "Mevcut Level ilerlemeniz sıfırlanacak ve Level 1'den yeniden başlayacak (Toplam puanınız silinmez). Onaylıyor musunuz?",
+            "Evet, Level 1'den Başlat",
             "İptal");
 
         if (!confirm) return;
 
         await _gameEngineService.ResetAllSessionsAsync();
         await RefreshDashboardAsync();
-        await Shell.Current.DisplayAlert("Hazır! 🎮", "40 kart yeniden karıştırıldı. İstediğin oyun modunu seçerek başlayabilirsin!", "Tamam");
+        await Shell.Current.DisplayAlert("Hazır! 🎮", "Oyun Level 1'e sıfırlandı. İstediğin oyun modunu seçerek başlayabilirsin!", "Tamam");
     }
 
     [RelayCommand]
